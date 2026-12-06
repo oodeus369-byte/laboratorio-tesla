@@ -16,7 +16,8 @@ Navegação: **cartões de curso por categoria** → clique no curso (módulos e
 
 - **＋ Novo curso**, **＋ Módulo**, **＋ Aula**, **＋ Material / link** e **＋ Flashcard** abrem formulários nativos do Obsidian. Não usam `prompt()`.
 - **👁 Escolher cursos:** marque quais cursos aparecem no painel; os ocultos continuam salvos, só não aparecem.
-- **Sincronizar notas:** relê o cofre e atualiza cursos/módulos/aulas sem escrever nas notas.
+- **Sincronizar notas:** relê o cofre e atualiza cursos/módulos/aulas.
+- **Mão dupla:** ao criar uma aula no plugin, uma nota é gerada no cofre a partir do template `Módulo - 0.md` (nunca sobrescreve nota existente). Marcar vista ou adicionar material no plugin atualiza `Feito:`, `Link da Aula:` e `pdfs:` nessa nota. A pasta das notas pode ser alterada em **Escolher cursos**.
 
 ## Como funciona
 
@@ -29,7 +30,7 @@ Navegação: **cartões de curso por categoria** → clique no curso (módulos e
 
 ## Privacidade
 
-O `data.json` com o progresso fica apenas na pasta do plugin no seu vault. **Nunca** é publicado no GitHub nem apagado pelo deploy. Nada é escrito nas notas Markdown.
+O `data.json` com o progresso fica apenas na pasta do plugin no seu vault. **Nunca** é publicado no GitHub nem apagado pelo deploy. O plugin escreve em notas Markdown **apenas** para criar a nota de uma aula nova ou atualizar os campos da nota vinculada a ela; o texto do caderno e as demais propriedades do template são preservados.
 
 ## Versão
 
