@@ -95,6 +95,7 @@ var require_core = __commonJS({
             fonte: origem || "manual",
             notaOrigem: null,
             categoria: null,
+            visivel: true,
             criadoEm: this._today()
           };
           this.state.cursos.push(c);
@@ -303,10 +304,35 @@ var require_core = __commonJS({
           return t + (a.tempoAssistido || 0);
         }, 0);
       };
+      LabData.prototype.setVisivel = function(cursoId, visivel) {
+        var c = this.findCurso(cursoId);
+        if (!c) return null;
+        c.visivel = !!visivel;
+        this.save();
+        return c;
+      };
+      LabData.prototype.addMaterial = function(aulaId, campos) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        campos = campos || {};
+        if (campos.linkVideo) a.linkVideo = String(campos.linkVideo).trim();
+        if (campos.pdf) {
+          if (!Array.isArray(a.pdfs)) a.pdfs = [];
+          a.pdfs.push(String(campos.pdf).trim());
+        }
+        if (campos.notaOrigem) {
+          a.notaOrigem = String(campos.notaOrigem).trim();
+          a.fonte = "vault";
+        }
+        a.dataUltima = this._today();
+        this.save();
+        return a;
+      };
       LabData.prototype.categorias = function() {
         var grupos = [];
         var porNome = {};
         this.state.cursos.forEach(function(c) {
+          if (c.visivel === false) return;
           var nome = c.categoria || "Sem categoria";
           if (!porNome[nome]) {
             porNome[nome] = { nome, cursos: [] };
@@ -419,7 +445,7 @@ var require_ui = __commonJS({
         });
         var pctGeral = totalGeral ? Math.round(vistasGeral * 100 / totalGeral) : 0;
         var out = ['<div class="lt-wrap">'];
-        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn primary" data-act="add-curso">\uFF0B Novo curso</button></div></div>');
+        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn" data-act="gerenciar">\u{1F441} Escolher cursos</button><button class="lt-btn primary" data-act="add-curso">\uFF0B Novo curso</button></div></div>');
         out.push('<div class="lt-stats"><div class="lt-stat"><span class="lt-stat-n">' + pctGeral + '%</span><span>Progresso</span></div><div class="lt-stat"><span class="lt-stat-n">' + vistasGeral + "/" + totalGeral + '</span><span>Aulas vistas</span></div><div class="lt-stat"><span class="lt-stat-n">' + fmtTempo(data.tempoTotal()) + '</span><span>Tempo assistido</span></div><div class="lt-stat"><span class="lt-stat-n">' + data.streak() + "</span><span>Sequ\xEAncia (dias)</span></div></div>");
         var grupos = data.categorias();
         if (!grupos.length) {
@@ -500,7 +526,7 @@ var require_ui = __commonJS({
         });
         if (!tem) out.push('<div class="lt-empty-small">Esta aula ainda n\xE3o tem materiais. Sincronize as notas ou cadastre um link.</div>');
         out.push("</div></section>");
-        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u2705 Seu acompanhamento</div></div><div class="lt-controle"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + '> Vista</label><label class="lt-campo">Nota (0\u201310) <input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '"></label><button class="lt-btn" data-act="tempo" data-id="' + esc(a.id) + '">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-btn" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Flashcard</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + "Tempo assistido: " + fmtTempo(a.tempoAssistido) + "</div></section>");
+        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u2705 Seu acompanhamento</div></div><div class="lt-controle"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + '> Vista</label><label class="lt-campo">Nota (0\u201310) <input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '"></label><button class="lt-btn" data-act="tempo" data-id="' + esc(a.id) + '">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-btn" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Flashcard</button><button class="lt-btn primary" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + "Tempo assistido: " + fmtTempo(a.tempoAssistido) + "</div></section>");
         out.push("</div>");
         bind(root, h, "aula");
         root.innerHTML = out.join("");
@@ -516,18 +542,12 @@ var require_ui = __commonJS({
           else if (act === "abrir-curso" && h.onAbrirCurso) h.onAbrirCurso(id);
           else if (act === "abrir-aula" && h.onAbrirAula) h.onAbrirAula(id);
           else if (act === "sync" && h.onSync) h.onSync();
-          else if (act === "add-curso" && h.onAddCurso) {
-            var n = global.prompt("Nome do curso:");
-            if (n) h.onAddCurso(n);
-          } else if (act === "add-mod" && h.onAddModulo) {
-            var mn = global.prompt("Nome do m\xF3dulo:");
-            if (mn) h.onAddModulo(id, mn);
-          } else if (act === "add-aula" && h.onAddAula) {
-            var an = global.prompt("Nome da aula:");
-            if (!an) return;
-            var link = global.prompt("Link do v\xEDdeo (pode deixar vazio):") || "";
-            h.onAddAula(id, an, link);
-          } else if (act === "abrir-nota" && h.onNotaVault) h.onNotaVault(id);
+          else if (act === "add-curso" && h.onAddCurso) h.onAddCurso();
+          else if (act === "gerenciar" && h.onGerenciar) h.onGerenciar();
+          else if (act === "add-mod" && h.onAddModulo) h.onAddModulo(id);
+          else if (act === "add-aula" && h.onAddAula) h.onAddAula(id);
+          else if (act === "add-material" && h.onAddMaterial) h.onAddMaterial(id);
+          else if (act === "abrir-nota" && h.onNotaVault) h.onNotaVault(id);
           else if (act === "abrir-video" && h.onVideo) {
             var d = h.getData && h.getData();
             var a = d && d.findAula(id);
@@ -537,12 +557,8 @@ var require_ui = __commonJS({
             var a2 = d2 && d2.findAula(id);
             if (a2 && a2.pdfs) h.onPdf(a2.pdfs[Number(el.getAttribute("data-indice")) || 0]);
           } else if (act === "tempo" && h.onTempo) h.onTempo(id);
-          else if (act === "card" && h.onAddCard) {
-            var f = global.prompt("Frente do flashcard:");
-            if (!f) return;
-            var v = global.prompt("Verso do flashcard:") || "";
-            h.onAddCard(id, f, v);
-          } else if (act === "card-ok" && h.onReview) h.onReview(id, true);
+          else if (act === "card" && h.onAddCard) h.onAddCard(id);
+          else if (act === "card-ok" && h.onReview) h.onReview(id, true);
           else if (act === "card-err" && h.onReview) h.onReview(id, false);
         };
         root.onchange = function(ev) {
@@ -662,7 +678,18 @@ var require_style = __commonJS({
         " .lt-wrap .card-body{padding:14px}",
         " .lt-wrap .card-footer{padding:10px 14px}",
         " .lt-linha-acoes{width:100%}",
-        "}"
+        "}",
+        "/* Formul\xE1rios nativos (fora da view) */",
+        ".lt-modal-desc{font-size:12px;color:var(--text-muted,#a1a6c2);margin:4px 0 12px}",
+        ".lt-modal-label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;}",
+        ".lt-modal-label + input,.lt-modal-label + textarea{width:100%;box-sizing:border-box;",
+        "padding:8px;border-radius:8px;border:1px solid var(--background-modifier-border,#2e3347);",
+        "background:var(--background-primary,#13161e);color:var(--text-normal,#e8eaf2);font-family:inherit;font-size:13px}",
+        ".lt-modal-label + textarea{min-height:60px;resize:vertical}",
+        ".lt-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}",
+        ".lt-vis-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;",
+        "border:1px solid var(--background-modifier-border,#2e3347);border-radius:8px;padding:8px}",
+        ".lt-vis-row{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0}"
       ].join("\n");
       global.LabTeslaStyle = CSS2;
       if (typeof module2 !== "undefined" && module2.exports) module2.exports = CSS2;
@@ -671,12 +698,79 @@ var require_style = __commonJS({
 });
 
 // src/entry.js
-var { Plugin, ItemView, Notice } = require("obsidian");
+var { Plugin, ItemView, Notice, Modal } = require("obsidian");
 var core = require_core();
 var ui = require_ui();
 var CSS = require_style();
 var VIEW_TYPE = "laboratorio-tesla-view";
 var STYLE_ID = "lt-lab-style";
+var FormModal = class extends Modal {
+  constructor(app, opts) {
+    super(app);
+    this.opts = opts || {};
+  }
+  onOpen() {
+    const o = this.opts;
+    const el = this.contentEl;
+    el.createEl("h2", { text: o.title || "Informe os dados" });
+    if (o.desc) el.createEl("p", { text: o.desc, cls: "lt-modal-desc" });
+    this.inputs = {};
+    (o.fields || []).forEach((f) => {
+      el.createEl("label", { text: f.label, cls: "lt-modal-label" });
+      const input = f.type === "textarea" ? el.createEl("textarea") : el.createEl("input", { type: f.type || "text" });
+      if (f.value) input.value = f.value;
+      if (f.placeholder) input.placeholder = f.placeholder;
+      this.inputs[f.key] = input;
+    });
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: o.ok || "Salvar", cls: "mod-cta" }).onclick = () => {
+      const v = {};
+      Object.keys(this.inputs).forEach((k) => {
+        v[k] = String(this.inputs[k].value || "").trim();
+      });
+      this.close();
+      if (o.onSubmit) o.onSubmit(v);
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
+var VisibilityModal = class extends Modal {
+  constructor(app, data, onChange) {
+    super(app);
+    this.data = data;
+    this.onChange = onChange;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "Escolher cursos vis\xEDveis" });
+    el.createEl("p", {
+      text: "Marque os cursos que devem aparecer no painel. Os desmarcados ficam ocultos.",
+      cls: "lt-modal-desc"
+    });
+    const list = el.createDiv({ cls: "lt-vis-list" });
+    this.boxes = {};
+    this.data.state.cursos.forEach((c) => {
+      const label = list.createEl("label", { cls: "lt-vis-row" });
+      const cb = label.createEl("input", { type: "checkbox" });
+      cb.checked = c.visivel !== false;
+      label.createSpan({ text: (c.categoria ? c.categoria + " \xB7 " : "") + c.nome });
+      this.boxes[c.id] = cb;
+    });
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Aplicar", cls: "mod-cta" }).onclick = () => {
+      Object.keys(this.boxes).forEach((id) => this.data.setVisivel(id, this.boxes[id].checked));
+      this.close();
+      this.onChange();
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var TeslaView = class extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
@@ -756,6 +850,7 @@ var TeslaView = class extends ItemView {
       p.data.save();
       view.rerender();
     };
+    const form = (opts) => new FormModal(p.app, opts).open();
     return {
       getData: () => p.data,
       onVoltar: () => {
@@ -767,6 +862,7 @@ var TeslaView = class extends ItemView {
       },
       onAbrirCurso: (cursoId) => view.ir({ pagina: "curso", cursoId }),
       onAbrirAula: (aulaId) => view.ir({ pagina: "aula", aulaId }),
+      onGerenciar: () => new VisibilityModal(p.app, p.data, () => view.rerender()).open(),
       onSync: () => {
         const notas = p.app.vault.getMarkdownFiles().map((f) => ({
           path: f.path,
@@ -777,18 +873,74 @@ var TeslaView = class extends ItemView {
         view.rerender();
         new Notice("Laborat\xF3rio de Tesla: " + r.aplicadas + " aulas sincronizadas das notas.");
       },
-      onAddCurso: (nome) => {
-        p.data.addCurso(nome);
-        refresh();
-      },
-      onAddModulo: (cursoId, nome) => {
-        p.data.addModulo(cursoId, nome);
-        refresh();
-      },
-      onAddAula: (moduloId, nome, link) => {
-        p.data.addAula(moduloId, nome, link);
-        refresh();
-      },
+      onAddCurso: () => form({
+        title: "Novo curso",
+        desc: "O curso aparecer\xE1 na entrada do Laborat\xF3rio de Tesla.",
+        fields: [
+          { key: "nome", label: "Nome do curso", placeholder: "Ex.: Matem\xE1tica do zero" },
+          { key: "categoria", label: "Categoria (opcional)", placeholder: "Ex.: Racioc\xEDnio L\xF3gico" },
+          { key: "descricao", label: "Descri\xE7\xE3o (opcional)" }
+        ],
+        onSubmit: (v) => {
+          if (!v.nome) {
+            new Notice("Informe o nome do curso.");
+            return;
+          }
+          const c = p.data.addCurso(v.nome, v.descricao);
+          if (v.categoria && c) {
+            c.categoria = v.categoria;
+            p.data.save();
+          }
+          refresh();
+        }
+      }),
+      onAddModulo: (cursoId) => form({
+        title: "Novo m\xF3dulo",
+        fields: [{ key: "nome", label: "Nome do m\xF3dulo", placeholder: "Ex.: M\xF3dulo I" }],
+        onSubmit: (v) => {
+          if (!v.nome) {
+            new Notice("Informe o nome do m\xF3dulo.");
+            return;
+          }
+          if (!p.data.addModulo(cursoId, v.nome)) new Notice("Curso n\xE3o encontrado.");
+          refresh();
+        }
+      }),
+      onAddAula: (moduloId) => form({
+        title: "Nova aula",
+        desc: "Voc\xEA pode preencher os links agora ou depois em \u201C\uFF0B Material\u201D.",
+        fields: [
+          { key: "nome", label: "Nome da aula" },
+          { key: "linkVideo", label: "Link da aula / v\xEDdeo (opcional)" },
+          { key: "pdf", label: "Link do PDF (opcional)" },
+          { key: "notaOrigem", label: "Nota do cofre (opcional)", placeholder: "caminho/Nota.md" }
+        ],
+        onSubmit: (v) => {
+          if (!v.nome) {
+            new Notice("Informe o nome da aula.");
+            return;
+          }
+          const a = p.data.addAula(moduloId, v.nome, v.linkVideo);
+          if (a && (v.pdf || v.notaOrigem)) p.data.addMaterial(a.id, { pdf: v.pdf, notaOrigem: v.notaOrigem });
+          refresh();
+        }
+      }),
+      onAddMaterial: (aulaId) => form({
+        title: "Adicionar material",
+        desc: "Links da aula, do v\xEDdeo, do PDF ou da nota do cofre.",
+        fields: [
+          { key: "linkVideo", label: "Link da aula / v\xEDdeo" },
+          { key: "pdf", label: "Link do PDF" },
+          { key: "notaOrigem", label: "Nota do cofre", placeholder: "caminho/Nota.md" }
+        ],
+        onSubmit: (v) => {
+          const a = p.data.addMaterial(aulaId, v);
+          if (a) {
+            new Notice("Material adicionado \xE0 aula.");
+            refresh();
+          } else new Notice("Aula n\xE3o encontrada.");
+        }
+      }),
       onVista: (id, vista) => {
         p.data.setVista(id, vista);
         refresh();
@@ -832,10 +984,21 @@ var TeslaView = class extends ItemView {
         view._updateTimerLabel();
         new Notice("Cron\xF4metro iniciado. Clique de novo na mesma aula para parar.");
       },
-      onAddCard: (aulaId, frente, verso) => {
-        p.data.addFlashcard(aulaId, frente, verso);
-        refresh();
-      },
+      onAddCard: (aulaId) => form({
+        title: "Novo flashcard",
+        fields: [
+          { key: "frente", label: "Frente" },
+          { key: "verso", label: "Verso" }
+        ],
+        onSubmit: (v) => {
+          if (!v.frente) {
+            new Notice("Informe a frente do flashcard.");
+            return;
+          }
+          p.data.addFlashcard(aulaId, v.frente, v.verso);
+          refresh();
+        }
+      }),
       onReview: (id, acerto) => {
         p.data.revisarFlashcard(id, acerto);
         refresh();
