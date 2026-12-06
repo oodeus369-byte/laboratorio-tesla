@@ -1,0 +1,10 @@
+{
+  "id": "laboratorio-tesla",
+  "name": "Laboratório de Tesla",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Acompanhe cursos, módulos e aulas em vídeo com progresso, cronômetro e flashcards.",
+  "author": "Oodeus",
+  "authorUrl": "https://github.com/oodeus369-byte",
+  "isDesktopOnly": false
+}

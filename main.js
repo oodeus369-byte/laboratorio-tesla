@@ -1,0 +1,715 @@
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __commonJS = (cb, mod) => function __require() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+
+// src/core.js
+var require_core = __commonJS({
+  "src/core.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      var KEY = "tr_";
+      function uid(prefix) {
+        return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      }
+      function dateString(d) {
+        var x = d ? new Date(d) : /* @__PURE__ */ new Date();
+        return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+      }
+      function addDays(iso, n) {
+        var d = /* @__PURE__ */ new Date(iso + "T12:00:00");
+        d.setDate(d.getDate() + n);
+        return dateString(d);
+      }
+      function normName(v) {
+        if (!v) return "";
+        var s = String(v).trim();
+        var m = s.match(/^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/);
+        if (m) return m[1].trim();
+        return s.replace(/^["']|["']$/g, "");
+      }
+      function noteTitle(path) {
+        var s = String(path || "").replace(/\\/g, "/");
+        s = s.slice(s.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+        return s.trim();
+      }
+      function asList(v) {
+        if (v == null || v === "") return [];
+        if (Array.isArray(v)) return v.map(normName).filter(Boolean);
+        return [normName(v)].filter(Boolean);
+      }
+      function normalizeState(raw) {
+        var s = raw && typeof raw === "object" ? raw : {};
+        return {
+          version: 1,
+          cursos: Array.isArray(s.cursos) ? s.cursos : [],
+          modulos: Array.isArray(s.modulos) ? s.modulos : [],
+          aulas: Array.isArray(s.aulas) ? s.aulas : [],
+          sessoes: Array.isArray(s.sessoes) ? s.sessoes : [],
+          flashcards: Array.isArray(s.flashcards) ? s.flashcards : [],
+          config: Object.assign({
+            pastas: [
+              "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
+              "Concursos"
+            ],
+            ultimaSync: null
+          }, s.config || {})
+        };
+      }
+      function LabData(host) {
+        this.host = host || {};
+        this.state = normalizeState(
+          typeof this.host.loadData === "function" ? this.host.loadData() : null
+        );
+      }
+      LabData.prototype.save = function() {
+        if (typeof this.host.saveData === "function") this.host.saveData(this.state);
+        return this.state;
+      };
+      LabData.prototype.findCurso = function(id) {
+        return this.state.cursos.find(function(c) {
+          return c.id === id;
+        }) || null;
+      };
+      LabData.prototype.findModulo = function(id) {
+        return this.state.modulos.find(function(m) {
+          return m.id === id;
+        }) || null;
+      };
+      LabData.prototype.findAula = function(id) {
+        return this.state.aulas.find(function(a) {
+          return a.id === id;
+        }) || null;
+      };
+      LabData.prototype.ensureCurso = function(nome, origem) {
+        nome = normName(nome);
+        if (!nome) return null;
+        var c = this.state.cursos.find(function(x) {
+          return x.nome === nome;
+        });
+        if (!c) {
+          c = {
+            id: uid("curso"),
+            nome,
+            descricao: "",
+            fonte: origem || "manual",
+            notaOrigem: null,
+            criadoEm: this._today()
+          };
+          this.state.cursos.push(c);
+        }
+        return c;
+      };
+      LabData.prototype.ensureModulo = function(cursoId, nome, origem, ordem) {
+        nome = normName(nome) || "M\xF3dulo sem nome";
+        var m = this.state.modulos.find(function(x) {
+          return x.cursoId === cursoId && x.nome === nome;
+        });
+        if (!m) {
+          m = {
+            id: uid("mod"),
+            cursoId,
+            nome,
+            ordem: typeof ordem === "number" ? ordem : this.state.modulos.length,
+            notaOrigem: null
+          };
+          this.state.modulos.push(m);
+        }
+        if (origem && m.fonte !== "vault") m.fonte = "vault";
+        return m;
+      };
+      LabData.prototype.ensureAula = function(moduloId, nome, origem, path) {
+        nome = normName(nome) || "Aula sem nome";
+        var a = this.state.aulas.find(function(x) {
+          return x.moduloId === moduloId && x.nome === nome;
+        });
+        if (!a) {
+          a = {
+            id: path ? "note_" + String(path).replace(/[^A-Za-z0-9]/g, "_") : uid("aula"),
+            moduloId,
+            nome,
+            ordem: this.state.aulas.filter(function(x) {
+              return x.moduloId === moduloId;
+            }).length,
+            linkVideo: "",
+            vista: false,
+            nota: null,
+            dataUltima: null,
+            dataConclusao: null,
+            tempoAssistido: 0,
+            pdfs: [],
+            fonte: origem || "manual",
+            notaOrigem: path || null
+          };
+          this.state.aulas.push(a);
+        }
+        return a;
+      };
+      LabData.prototype._today = function() {
+        return typeof this.host.dateString === "function" ? this.host.dateString() : dateString();
+      };
+      LabData.prototype.isNotePath = function(path) {
+        var p = String(path || "").replace(/\\/g, "/");
+        if (/\/Templates?\//i.test(p) || /\/Templates\//i.test(p)) return false;
+        var pastas = (this.state.config.pastas || []).map(function(x) {
+          return String(x).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+        });
+        return pastas.some(function(x) {
+          return p.toLowerCase().indexOf(x) === 0;
+        });
+      };
+      LabData.prototype.scanVault = function(notes) {
+        var self = this;
+        var list = Array.isArray(notes) ? notes : [];
+        var aplicadas = 0;
+        list.forEach(function(note) {
+          var path = note && (note.path || note.file);
+          if (!self.isNotePath(path)) return;
+          var fm = note.frontmatter || {};
+          var tags = asList(fm.tags || fm.tag);
+          var titulo = noteTitle(path);
+          var temCurso = asList(fm["Cursos"] || fm["cursos"]).length > 0;
+          var temModulo = !!normName(fm["M\xF3dulo"] || fm["modulo"]);
+          var ehTarefaCurso = fm["tipo"] === "tarefa de curso" || tags.indexOf("notacursosestudos") > -1;
+          if (!ehTarefaCurso && !temCurso && !temModulo) return;
+          var nomeCurso = asList(fm["Cursos"] || fm["cursos"])[0];
+          if (!nomeCurso) nomeCurso = "Cursos sem nome";
+          var curso = self.ensureCurso(nomeCurso, "vault");
+          var modulo = self.ensureModulo(
+            curso.id,
+            normName(fm["M\xF3dulo"] || fm["modulo"]) || "M\xF3dulo sem nome",
+            "vault"
+          );
+          var aula = self.ensureAula(modulo.id, titulo, "vault", path);
+          var link = normName(fm["Link da Aula"] || fm["link da aula"]);
+          if (link) aula.linkVideo = /^https?:\/\//i.test(link) ? link : "";
+          aula.vista = fm["Feito"] === true || fm["feito"] === true;
+          aula.pdfs = asList(fm["pdfs"]);
+          aula.notaOrigem = path;
+          aula.fonte = "vault";
+          aula.sincronizadoEm = self._today();
+          aplicadas++;
+        });
+        this.state.config.ultimaSync = this._today();
+        return { notas: list.length, aplicadas };
+      };
+      LabData.prototype.addCurso = function(nome, descricao) {
+        var c = this.ensureCurso(nome, "manual");
+        if (c && descricao) c.descricao = String(descricao);
+        this.save();
+        return c;
+      };
+      LabData.prototype.addModulo = function(cursoId, nome) {
+        if (!this.findCurso(cursoId)) return null;
+        var m = this.ensureModulo(cursoId, nome, "manual");
+        this.save();
+        return m;
+      };
+      LabData.prototype.addAula = function(moduloId, nome, link) {
+        if (!this.findModulo(moduloId)) return null;
+        var a = this.ensureAula(moduloId, nome, "manual");
+        if (link) a.linkVideo = String(link).trim();
+        this.save();
+        return a;
+      };
+      LabData.prototype.remover = function(tipo, id) {
+        var k = tipo === "curso" ? "cursos" : tipo === "modulo" ? "modulos" : tipo === "aula" ? "aulas" : null;
+        if (!k) return false;
+        var antes = this.state[k].length;
+        this.state[k] = this.state[k].filter(function(x) {
+          return x.id !== id;
+        });
+        if (tipo === "curso") {
+          var mods = this.state.modulos.filter(function(m) {
+            return m.cursoId === id;
+          }).map(function(m) {
+            return m.id;
+          });
+          this.state.modulos = this.state.modulos.filter(function(m) {
+            return m.cursoId !== id;
+          });
+          this.state.aulas = this.state.aulas.filter(function(a) {
+            return mods.indexOf(a.moduloId) === -1;
+          });
+        }
+        if (tipo === "modulo") {
+          this.state.aulas = this.state.aulas.filter(function(a) {
+            return a.moduloId !== id;
+          });
+        }
+        this.save();
+        return this.state[k].length < antes;
+      };
+      LabData.prototype.setVista = function(aulaId, vista) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        a.vista = !!vista;
+        if (a.vista) a.dataConclusao = this._today();
+        a.dataUltima = this._today();
+        this.save();
+        return a;
+      };
+      LabData.prototype.setNota = function(aulaId, nota) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        var n = Number(nota);
+        a.nota = isFinite(n) && n >= 0 && n <= 10 ? Math.round(n * 10) / 10 : null;
+        a.dataUltima = this._today();
+        this.save();
+        return a;
+      };
+      LabData.prototype.registrarTempo = function(aulaId, segundos, data) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        var s = Math.max(0, Math.round(Number(segundos) || 0));
+        this.state.sessoes.push({
+          id: uid("sess"),
+          aulaId,
+          duracaoSegundos: s,
+          data: data || this._today(),
+          horaInicio: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        a.tempoAssistido = (a.tempoAssistido || 0) + s;
+        a.dataUltima = data || this._today();
+        this.save();
+        return a;
+      };
+      LabData.prototype.aulasDoCurso = function(cursoId) {
+        var mods = this.state.modulos.filter(function(m) {
+          return m.cursoId === cursoId;
+        }).map(function(m) {
+          return m.id;
+        });
+        return this.state.aulas.filter(function(a) {
+          return mods.indexOf(a.moduloId) > -1;
+        });
+      };
+      LabData.prototype.progresso = function(cursoId) {
+        var aulas = this.aulasDoCurso(cursoId);
+        var vistas = aulas.filter(function(a) {
+          return a.vista;
+        }).length;
+        return {
+          total: aulas.length,
+          vistas,
+          pct: aulas.length ? Math.round(vistas * 100 / aulas.length) : 0
+        };
+      };
+      LabData.prototype.tempoTotal = function() {
+        return this.state.aulas.reduce(function(t, a) {
+          return t + (a.tempoAssistido || 0);
+        }, 0);
+      };
+      LabData.prototype.streak = function() {
+        var dias = {};
+        this.state.sessoes.forEach(function(s) {
+          if (s.data) dias[s.data] = true;
+        });
+        var hoje = this._today();
+        var cursor = dias[hoje] ? hoje : addDays(hoje, -1);
+        var n = 0;
+        while (dias[cursor]) {
+          n++;
+          cursor = addDays(cursor, -1);
+        }
+        return n;
+      };
+      LabData.prototype.addFlashcard = function(aulaId, frente, verso) {
+        var c = {
+          id: uid("card"),
+          aulaId: aulaId || null,
+          frente: String(frente || "").trim(),
+          verso: String(verso || "").trim(),
+          nivel: 0,
+          ultimaRevisao: null,
+          proximaRevisao: this._today()
+        };
+        this.state.flashcards.push(c);
+        this.save();
+        return c;
+      };
+      LabData.prototype.revisarFlashcard = function(id, acerto) {
+        var c = this.state.flashcards.find(function(x) {
+          return x.id === id;
+        });
+        if (!c) return null;
+        c.nivel = acerto ? (c.nivel || 0) + 1 : 0;
+        c.ultimaRevisao = this._today();
+        c.proximaRevisao = addDays(c.ultimaRevisao, Math.max(1, Math.pow(2, c.nivel)));
+        this.save();
+        return c;
+      };
+      var api = {
+        KEY,
+        uid,
+        dateString,
+        addDays,
+        normName,
+        noteTitle,
+        asList,
+        normalizeState,
+        LabData
+      };
+      global.LabTeslaCore = api;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = api;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
+// src/ui.js
+var require_ui = __commonJS({
+  "src/ui.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      function esc(v) {
+        return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function fmtTempo(seg) {
+        seg = Math.max(0, Math.round(seg || 0));
+        var h = Math.floor(seg / 3600);
+        var m = Math.floor(seg % 3600 / 60);
+        return h ? h + "h " + m + "min" : m + "min";
+      }
+      function render(root, data, handlers) {
+        if (!root) return null;
+        var h = handlers || {};
+        var estado = data.state;
+        var totalGeral = 0, vistasGeral = 0;
+        estado.cursos.forEach(function(c) {
+          var p = data.progresso(c.id);
+          totalGeral += p.total;
+          vistasGeral += p.vistas;
+        });
+        var pctGeral = totalGeral ? Math.round(vistasGeral * 100 / totalGeral) : 0;
+        var html = [];
+        html.push('<div class="lt-wrap">');
+        html.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Cursos, m\xF3dulos e aulas \u2014 progresso, tempo e flashcards</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn primary" data-act="add-curso">\uFF0B Novo curso</button></div></div>');
+        html.push('<div class="lt-stats"><div class="lt-stat"><span class="lt-stat-n">' + pctGeral + '%</span><span>Progresso</span></div><div class="lt-stat"><span class="lt-stat-n">' + vistasGeral + "/" + totalGeral + '</span><span>Aulas vistas</span></div><div class="lt-stat"><span class="lt-stat-n">' + fmtTempo(data.tempoTotal()) + '</span><span>Tempo assistido</span></div><div class="lt-stat"><span class="lt-stat-n">' + data.streak() + "</span><span>Sequ\xEAncia (dias)</span></div></div>");
+        if (!estado.cursos.length) {
+          html.push('<div class="lt-empty">Nenhum curso ainda. Clique em <b>Novo curso</b> ou sincronize as notas do cofre.</div>');
+        }
+        html.push('<div class="lt-cursos">');
+        estado.cursos.forEach(function(c) {
+          var p = data.progresso(c.id);
+          html.push('<section class="lt-curso" data-curso="' + esc(c.id) + '">');
+          html.push('<div class="lt-curso-head"><div class="lt-curso-title">' + esc(c.nome) + (c.fonte === "vault" ? ' <span class="lt-tag">cofre</span>' : "") + '</div><div class="lt-curso-pct">' + p.pct + "% (" + p.vistas + "/" + p.total + ")</div></div>");
+          html.push('<div class="lt-bar"><div style="width:' + p.pct + '%"></div></div>');
+          html.push('<div class="lt-mods">');
+          var mods = estado.modulos.filter(function(m) {
+            return m.cursoId === c.id;
+          });
+          if (!mods.length) html.push('<div class="lt-empty-small">Sem m\xF3dulos.</div>');
+          mods.forEach(function(m) {
+            html.push('<div class="lt-mod"><div class="lt-mod-head"><span>' + esc(m.nome) + '</span><button class="lt-mini" data-act="add-aula" data-id="' + esc(m.id) + '">\uFF0B aula</button></div>');
+            var aulas = estado.aulas.filter(function(a) {
+              return a.moduloId === m.id;
+            });
+            aulas.forEach(function(a) {
+              html.push('<div class="lt-aula' + (a.vista ? " vista" : "") + '" data-aula="' + esc(a.id) + '"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + "> <span>" + esc(a.nome) + '</span></label><div class="lt-aula-actions">' + (a.linkVideo ? '<button class="lt-mini play" data-act="video" data-id="' + esc(a.id) + '" title="Abrir v\xEDdeo">\u25B6\uFE0F</button>' : "") + '<input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '" placeholder="nota 0\u201310"><button class="lt-mini" data-act="tempo" data-id="' + esc(a.id) + '" title="Cron\xF4metro">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-mini" data-act="card" data-id="' + esc(a.id) + '" title="Flashcard">\uFF0B card</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + (a.fonte === "vault" ? "nota do cofre" : "manual") + "</div></div>");
+            });
+            if (!aulas.length) html.push('<div class="lt-empty-small">Sem aulas.</div>');
+            html.push("</div>");
+          });
+          html.push('<button class="lt-mini" data-act="add-mod" data-id="' + esc(c.id) + '">\uFF0B m\xF3dulo</button>');
+          html.push("</div></section>");
+        });
+        html.push("</div>");
+        html.push('<section class="lt-cards"><h2>Flashcards</h2>');
+        if (!estado.flashcards.length) {
+          html.push('<div class="lt-empty-small">Nenhum flashcard. Use \uFF0B card em uma aula.</div>');
+        } else {
+          estado.flashcards.forEach(function(c) {
+            html.push('<div class="lt-card"><div><b>' + esc(c.frente) + "</b><br><span>" + esc(c.verso) + '</span></div><div><button class="lt-mini" data-act="card-ok" data-id="' + esc(c.id) + '">\u2713</button><button class="lt-mini" data-act="card-err" data-id="' + esc(c.id) + '">\u2717</button><span class="lt-tag">n\xEDvel ' + (c.nivel || 0) + "</span></div></div>");
+          });
+        }
+        html.push("</section></div>");
+        root.innerHTML = html.join("");
+        root.onclick = function(ev) {
+          var el = ev.target.closest("[data-act]");
+          if (!el) return;
+          var act = el.getAttribute("data-act");
+          var id = el.getAttribute("data-id");
+          if (act === "sync" && h.onSync) h.onSync();
+          else if (act === "add-curso" && h.onAddCurso) {
+            var n = global.prompt("Nome do curso:");
+            if (n) h.onAddCurso(n);
+          } else if (act === "add-mod" && h.onAddModulo) {
+            var mn = global.prompt("Nome do m\xF3dulo:");
+            if (mn) h.onAddModulo(id, mn);
+          } else if (act === "add-aula" && h.onAddAula) {
+            var an = global.prompt("Nome da aula:");
+            if (!an) return;
+            var link = global.prompt("Link do v\xEDdeo (pode deixar vazio):") || "";
+            h.onAddAula(id, an, link);
+          } else if (act === "video" && h.onVideo) {
+            var a = data.findAula(id);
+            if (a && a.linkVideo) h.onVideo(a.linkVideo);
+          } else if (act === "tempo" && h.onTempo) {
+            h.onTempo(id);
+          } else if (act === "card" && h.onAddCard) {
+            var f = global.prompt("Frente do flashcard:");
+            if (!f) return;
+            var v = global.prompt("Verso do flashcard:") || "";
+            h.onAddCard(id, f, v);
+          } else if (act === "card-ok" && h.onReview) h.onReview(id, true);
+          else if (act === "card-err" && h.onReview) h.onReview(id, false);
+        };
+        root.onchange = function(ev) {
+          var el = ev.target;
+          if (el.getAttribute("data-act") === "vista" && h.onVista) {
+            h.onVista(el.getAttribute("data-id"), el.checked);
+          } else if (el.getAttribute("data-act") === "nota" && h.onNota) {
+            h.onNota(el.getAttribute("data-id"), el.value);
+          }
+        };
+        return root;
+      }
+      var api = { esc, fmtTempo, render };
+      global.LabTeslaUI = api;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = api;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
+// src/style.js
+var require_style = __commonJS({
+  "src/style.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      var CSS2 = [
+        ".lt-wrap{--lt-bg:var(--background-primary,#13161e);--lt-card:var(--background-secondary,#1b1f29);",
+        "--lt-line:var(--background-modifier-border,#2a2f3d);--lt-text:var(--text-normal,#e8eaf2);",
+        "--lt-muted:var(--text-muted,#a1a6c2);--lt-accent:#7c6cff;--lt-green:#41c98b;",
+        "background:var(--lt-bg);color:var(--lt-text);font-family:var(--font-interface,Inter,sans-serif);",
+        "padding:20px;overflow-y:auto;height:100%;box-sizing:border-box}",
+        ".lt-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}",
+        ".lt-top h1{font-size:22px;margin:0;color:var(--lt-text)}",
+        ".lt-sub{font-size:12px;color:var(--lt-muted);margin-top:4px}",
+        ".lt-top-btns{display:flex;flex-wrap:wrap;gap:8px}",
+        ".lt-btn,.lt-mini{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--lt-line);",
+        "background:var(--lt-card);color:var(--lt-text);padding:8px 12px;font-size:12px}",
+        ".lt-btn.primary{background:var(--lt-accent);border-color:var(--lt-accent);color:#fff;font-weight:600}",
+        ".lt-mini{padding:5px 8px;font-size:11px}",
+        ".lt-mini.play{color:var(--lt-green);border-color:var(--lt-green)}",
+        ".lt-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}",
+        ".lt-stat{flex:1 1 130px;background:var(--lt-card);border:1px solid var(--lt-line);",
+        "border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px}",
+        ".lt-stat-n{font-size:20px;font-weight:700;color:var(--lt-accent)}",
+        ".lt-stat span:last-child{font-size:11px;color:var(--lt-muted)}",
+        ".lt-empty,.lt-empty-small{color:var(--lt-muted);font-size:12px;padding:18px;text-align:center;",
+        "border:1px dashed var(--lt-line);border-radius:10px}",
+        ".lt-empty-small{padding:10px}",
+        ".lt-cursos{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}",
+        ".lt-curso{background:var(--lt-card);border:1px solid var(--lt-line);border-radius:14px;padding:14px}",
+        ".lt-curso-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}",
+        ".lt-curso-title{font-weight:700;font-size:15px;overflow-wrap:anywhere}",
+        ".lt-curso-pct{font-size:12px;color:var(--lt-accent);font-weight:600}",
+        ".lt-tag{font-size:10px;color:var(--lt-muted);border:1px solid var(--lt-line);border-radius:6px;padding:1px 5px;margin-left:4px}",
+        ".lt-bar{height:6px;background:var(--lt-line);border-radius:99px;margin:10px 0;overflow:hidden}",
+        ".lt-bar>div{height:100%;background:var(--lt-green);border-radius:99px}",
+        ".lt-mod{border-top:1px solid var(--lt-line);padding-top:10px;margin-top:8px}",
+        ".lt-mod-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;",
+        "font-size:12px;color:var(--lt-muted);margin-bottom:6px}",
+        ".lt-aula{border:1px solid var(--lt-line);border-radius:10px;padding:8px;margin:6px 0;background:var(--lt-bg)}",
+        ".lt-aula.vista{border-color:var(--lt-green)}",
+        ".lt-check{display:flex;gap:6px;align-items:center;font-size:12px;overflow-wrap:anywhere}",
+        ".lt-aula-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}",
+        ".lt-nota{width:74px;background:var(--lt-bg);border:1px solid var(--lt-line);color:var(--lt-text);",
+        "border-radius:6px;padding:4px 6px;font-size:11px}",
+        ".lt-aula-meta{font-size:10px;color:var(--lt-muted);margin-top:5px;overflow-wrap:anywhere}",
+        ".lt-cards{margin-top:20px;background:var(--lt-card);border:1px solid var(--lt-line);",
+        "border-radius:14px;padding:14px}",
+        ".lt-cards h2{font-size:14px;margin:0 0 10px}",
+        ".lt-card{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;",
+        "border-top:1px solid var(--lt-line);padding:8px 0;font-size:12px;overflow-wrap:anywhere}",
+        "@media (max-width:820px),(max-height:500px){",
+        " .lt-wrap{padding:12px;height:auto;min-height:100%}",
+        " .lt-top h1{font-size:18px}",
+        " .lt-cursos{grid-template-columns:1fr}",
+        " .lt-aula-actions{gap:4px}",
+        " .lt-nota{width:64px}",
+        " .lt-stat{flex:1 1 45%}",
+        "}"
+      ].join("\n");
+      global.LabTeslaStyle = CSS2;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = CSS2;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
+// src/entry.js
+var { Plugin, ItemView, Notice } = require("obsidian");
+var core = require_core();
+var ui = require_ui();
+var CSS = require_style();
+var VIEW_TYPE = "laboratorio-tesla-view";
+var STYLE_ID = "lt-lab-style";
+var TeslaView = class extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this._timer = null;
+    this._tick = null;
+  }
+  getViewType() {
+    return VIEW_TYPE;
+  }
+  getDisplayText() {
+    return "Laborat\xF3rio de Tesla";
+  }
+  getIcon() {
+    return "flask-conical";
+  }
+  async onOpen() {
+    this.render();
+  }
+  async onClose() {
+    if (this._tick) {
+      clearInterval(this._tick);
+      this._tick = null;
+    }
+    this._timer = null;
+  }
+  injectCss() {
+    let s = document.getElementById(STYLE_ID);
+    if (!s) {
+      s = document.createElement("style");
+      s.id = STYLE_ID;
+      document.head.appendChild(s);
+    }
+    s.textContent = CSS;
+  }
+  render() {
+    this.injectCss();
+    const el = this.contentEl;
+    el.empty();
+    el.addClass("lt-view");
+    ui.render(el, this.plugin.data, this.handlers());
+    if (this._timer) this._updateTimerLabel();
+  }
+  rerender() {
+    this.render();
+  }
+  _updateTimerLabel() {
+    if (!this._timer) return;
+    const el = this.contentEl.querySelector('[data-act="tempo"][data-id="' + this._timer.aulaId + '"]');
+    if (!el) return;
+    const s = Math.floor((Date.now() - this._timer.inicio) / 1e3);
+    el.textContent = "\u23F1 " + ui.fmtTempo(s);
+  }
+  handlers() {
+    const p = this.plugin;
+    const view = this;
+    const refresh = () => {
+      p.data.save();
+      view.rerender();
+    };
+    return {
+      onSync: () => {
+        const notas = p.app.vault.getMarkdownFiles().map((f) => ({
+          path: f.path,
+          frontmatter: (p.app.metadataCache.getFileCache(f) || {}).frontmatter || {}
+        }));
+        const r = p.data.scanVault(notas);
+        p.data.save();
+        view.rerender();
+        new Notice("Laborat\xF3rio de Tesla: " + r.aplicadas + " aulas sincronizadas das notas.");
+      },
+      onAddCurso: (nome) => {
+        p.data.addCurso(nome);
+        refresh();
+      },
+      onAddModulo: (cursoId, nome) => {
+        p.data.addModulo(cursoId, nome);
+        refresh();
+      },
+      onAddAula: (moduloId, nome, link) => {
+        p.data.addAula(moduloId, nome, link);
+        refresh();
+      },
+      onVista: (id, vista) => {
+        p.data.setVista(id, vista);
+        refresh();
+      },
+      onNota: (id, nota) => {
+        p.data.setNota(id, nota);
+        refresh();
+      },
+      onVideo: (url) => {
+        window.open(url, "_blank", "noopener,noreferrer");
+      },
+      onTempo: (aulaId) => {
+        if (view._timer) {
+          if (view._timer.aulaId === aulaId) {
+            const seg = Math.round((Date.now() - view._timer.inicio) / 1e3);
+            if (view._tick) {
+              clearInterval(view._tick);
+              view._tick = null;
+            }
+            view._timer = null;
+            p.data.registrarTempo(aulaId, seg);
+            view.rerender();
+            new Notice("Tempo registrado: " + ui.fmtTempo(seg));
+          } else {
+            new Notice("H\xE1 um cron\xF4metro ativo em outra aula.");
+          }
+          return;
+        }
+        view._timer = { aulaId, inicio: Date.now() };
+        view._tick = setInterval(() => view._updateTimerLabel(), 1e3);
+        view._updateTimerLabel();
+        new Notice("Cron\xF4metro iniciado. Clique de novo na mesma aula para parar.");
+      },
+      onAddCard: (aulaId, frente, verso) => {
+        p.data.addFlashcard(aulaId, frente, verso);
+        refresh();
+      },
+      onReview: (id, acerto) => {
+        p.data.revisarFlashcard(id, acerto);
+        refresh();
+      }
+    };
+  }
+};
+module.exports = class LaboratorioTeslaPlugin extends Plugin {
+  async onload() {
+    const self = this;
+    this.data = new core.LabData({
+      loadData: () => self.loadData(),
+      saveData: (d) => self.saveData(d),
+      dateString: () => {
+        const d = /* @__PURE__ */ new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+    });
+    this.registerView(VIEW_TYPE, (leaf) => new TeslaView(leaf, this));
+    this.addRibbonIcon("flask-conical", "Abrir Laborat\xF3rio de Tesla", () => this.activate());
+    this.addCommand({
+      id: "abrir-laboratorio-de-tesla",
+      name: "Abrir Laborat\xF3rio de Tesla",
+      callback: () => this.activate()
+    });
+    this.app.workspace.onLayoutReady(() => {
+      const notas = this.app.vault.getMarkdownFiles().map((f) => ({
+        path: f.path,
+        frontmatter: (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}
+      }));
+      const r = this.data.scanVault(notas);
+      if (r.aplicadas) this.data.save();
+    });
+  }
+  async activate() {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE);
+    if (existing.length) {
+      this.app.workspace.revealLeaf(existing[0]);
+      return;
+    }
+    const leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    this.app.workspace.revealLeaf(leaf);
+  }
+  onunload() {
+    const s = document.getElementById(STYLE_ID);
+    if (s) s.remove();
+  }
+};
