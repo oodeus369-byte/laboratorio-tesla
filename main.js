@@ -52,6 +52,7 @@ var require_core = __commonJS({
               "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
               "Concursos"
             ],
+            pastaNotas: "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
             ultimaSync: null
           }, s.config || {})
         };
@@ -304,6 +305,16 @@ var require_core = __commonJS({
           return t + (a.tempoAssistido || 0);
         }, 0);
       };
+      LabData.prototype.vincularNota = function(aulaId, path) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        a.notaOrigem = path;
+        a.notaCriada = true;
+        a.fonte = "vault";
+        a.dataUltima = this._today();
+        this.save();
+        return a;
+      };
       LabData.prototype.setVisivel = function(cursoId, visivel) {
         var c = this.findCurso(cursoId);
         if (!c) return null;
@@ -510,7 +521,7 @@ var require_ui = __commonJS({
         var curso = modulo ? data.findCurso(modulo.cursoId) : null;
         var out = ['<div class="lt-wrap">'];
         out.push(topbar(a.nome, (curso ? curso.nome + " \xB7 " : "") + (modulo ? modulo.nome : ""), []));
-        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div></div><div class="lt-material-list">');
+        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div><button class="lt-mini" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-material-list">');
         var tem = false;
         if (a.notaOrigem) {
           tem = true;
@@ -526,7 +537,7 @@ var require_ui = __commonJS({
         });
         if (!tem) out.push('<div class="lt-empty-small">Esta aula ainda n\xE3o tem materiais. Sincronize as notas ou cadastre um link.</div>');
         out.push("</div></section>");
-        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u2705 Seu acompanhamento</div></div><div class="lt-controle"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + '> Vista</label><label class="lt-campo">Nota (0\u201310) <input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '"></label><button class="lt-btn" data-act="tempo" data-id="' + esc(a.id) + '">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-btn" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Flashcard</button><button class="lt-btn primary" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + "Tempo assistido: " + fmtTempo(a.tempoAssistido) + "</div></section>");
+        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u2705 Seu acompanhamento</div></div><div class="lt-controle"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + '> Vista</label><label class="lt-campo">Nota (0\u201310) <input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '"></label><button class="lt-btn" data-act="tempo" data-id="' + esc(a.id) + '">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-btn" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Flashcard</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + "Tempo assistido: " + fmtTempo(a.tempoAssistido) + "</div></section>");
         out.push("</div>");
         bind(root, h, "aula");
         root.innerHTML = out.join("");
@@ -697,11 +708,143 @@ var require_style = __commonJS({
   }
 });
 
+// src/note-writer.js
+var require_note_writer = __commonJS({
+  "src/note-writer.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      var TEMPLATE_PADRAO = [
+        "---",
+        "tipo: tarefa de curso",
+        "Feito:",
+        "Link da Aula:",
+        "pdfs:",
+        "Cursos:",
+        "M\xF3dulo:",
+        "mat\xE9ria do concurso:",
+        "assunto da mat\xE9ria:",
+        "data:",
+        "tags:",
+        "  - notacursosestudos",
+        "Brain:",
+        "---",
+        "",
+        "# {{TITULO}}",
+        ""
+      ].join("\n");
+      function escReg(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }
+      function yamlValor(v) {
+        var s = String(v == null ? "" : v);
+        if (!s) return "";
+        if (/^[[{&*!|>'"%@`]/.test(s) || /:\s|[\n\r]/.test(s) || /^\s|\s$/.test(s)) {
+          return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+        }
+        return s;
+      }
+      function frontmatterRange(lines) {
+        if (!lines.length || lines[0].trim() !== "---") return null;
+        for (var i = 1; i < lines.length; i++) {
+          if (lines[i].trim() === "---") return { inicio: 0, fim: i };
+        }
+        return null;
+      }
+      function setKey(text, key, linhas) {
+        var nl = text.indexOf("\r\n") > -1 ? "\r\n" : "\n";
+        var lines = text.split(/\r?\n/);
+        var r = frontmatterRange(lines);
+        if (!r) return text;
+        var alvo = new RegExp("^" + escReg(key) + "\\s*:");
+        var idx = -1;
+        for (var i = 1; i < r.fim; i++) {
+          if (alvo.test(lines[i])) {
+            idx = i;
+            break;
+          }
+        }
+        var novas = Array.isArray(linhas) ? linhas : [key + ": " + yamlValor(linhas)];
+        if (idx >= 0) {
+          var j = idx + 1;
+          while (j < r.fim && /^\s+/.test(lines[j]) && !/^\s+[A-Za-zÀ-ÿ_][\wÀ-ÿ_-]*\s*:/.test(lines[j])) j++;
+          lines.splice(idx, j - idx, novas.join(nl));
+        } else {
+          lines.splice(r.fim, 0, novas.join(nl));
+        }
+        return lines.join(nl);
+      }
+      function atualizarFrontmatter(text, patches) {
+        Object.keys(patches || {}).forEach(function(k) {
+          var v = patches[k];
+          if (k === "Cursos") {
+            var nomes = Array.isArray(v) ? v : [v];
+            var linhas = ["Cursos:"].concat(nomes.map(function(n) {
+              return "  - " + yamlValor("[[" + n + "]]");
+            }));
+            text = setKey(text, "Cursos", linhas);
+          } else if (k === "pdfs") {
+            var pdfs = Array.isArray(v) ? v : v ? [v] : [];
+            var linhas2 = ["pdfs:"].concat(pdfs.map(function(p) {
+              return "  - " + yamlValor(p);
+            }));
+            text = setKey(text, "pdfs", linhas2);
+          } else {
+            text = setKey(text, k, v);
+          }
+        });
+        return text;
+      }
+      function buildNote(template, dados) {
+        var base = template && template.trim() ? template : TEMPLATE_PADRAO;
+        var titulo = dados.nomeAula || "Aula";
+        var texto = atualizarFrontmatter(base, {
+          "Feito": !!dados.vista,
+          "Link da Aula": dados.linkVideo || "",
+          "Cursos": dados.nomeCurso || "Curso sem nome",
+          "M\xF3dulo": dados.nomeModulo || "M\xF3dulo sem nome",
+          "pdfs": dados.pdfs || []
+        });
+        if (texto.indexOf("{{TITULO}}") > -1) {
+          texto = texto.replace("{{TITULO}}", titulo);
+        } else if (!/^#\s/m.test(texto.replace(/^---[\s\S]*?---/, ""))) {
+          texto = texto.replace(/\n---\s*(?:\r?\n)/, "\n---\n\n# " + titulo + "\n");
+        }
+        return texto;
+      }
+      function nomeArquivo(nome) {
+        return String(nome || "aula").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) + ".md";
+      }
+      function caminhoUnico(pasta, nome, existe) {
+        var base = nome.replace(/\.md$/i, "");
+        var candidato = (pasta ? pasta.replace(/\\/g, "/").replace(/\/+$/, "") + "/" : "") + nome;
+        var n = 2;
+        while (existe(candidato)) {
+          candidato = (pasta ? pasta.replace(/\\/g, "/").replace(/\/+$/, "") + "/" : "") + base + "-" + n + ".md";
+          n++;
+        }
+        return candidato;
+      }
+      var api = {
+        TEMPLATE_PADRAO,
+        yamlValor,
+        setKey,
+        atualizarFrontmatter,
+        buildNote,
+        nomeArquivo,
+        caminhoUnico
+      };
+      global.LabTeslaNote = api;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = api;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
 // src/entry.js
 var { Plugin, ItemView, Notice, Modal } = require("obsidian");
 var core = require_core();
 var ui = require_ui();
 var CSS = require_style();
+var Note = require_note_writer();
 var VIEW_TYPE = "laboratorio-tesla-view";
 var STYLE_ID = "lt-lab-style";
 var FormModal = class extends Modal {
@@ -750,6 +893,13 @@ var VisibilityModal = class extends Modal {
       text: "Marque os cursos que devem aparecer no painel. Os desmarcados ficam ocultos.",
       cls: "lt-modal-desc"
     });
+    el.createEl("label", { text: "Pasta das notas criadas pelo plugin", cls: "lt-modal-label" });
+    this.pastaInput = el.createEl("input", { type: "text" });
+    this.pastaInput.value = this.data.state.config.pastaNotas || "";
+    el.createEl("p", {
+      text: "Ao criar uma aula no plugin, uma nota \xE9 gerada nessa pasta a partir do template do cofre.",
+      cls: "lt-modal-desc"
+    });
     const list = el.createDiv({ cls: "lt-vis-list" });
     this.boxes = {};
     this.data.state.cursos.forEach((c) => {
@@ -762,7 +912,10 @@ var VisibilityModal = class extends Modal {
     const row = el.createDiv({ cls: "lt-modal-actions" });
     row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
     row.createEl("button", { text: "Aplicar", cls: "mod-cta" }).onclick = () => {
+      const pasta = String(this.pastaInput.value || "").trim();
+      if (pasta) this.data.state.config.pastaNotas = pasta.replace(/\\/g, "/").replace(/\/+$/, "");
       Object.keys(this.boxes).forEach((id) => this.data.setVisivel(id, this.boxes[id].checked));
+      this.data.save();
       this.close();
       this.onChange();
     };
@@ -915,13 +1068,21 @@ var TeslaView = class extends ItemView {
           { key: "pdf", label: "Link do PDF (opcional)" },
           { key: "notaOrigem", label: "Nota do cofre (opcional)", placeholder: "caminho/Nota.md" }
         ],
-        onSubmit: (v) => {
+        onSubmit: async (v) => {
           if (!v.nome) {
             new Notice("Informe o nome da aula.");
             return;
           }
           const a = p.data.addAula(moduloId, v.nome, v.linkVideo);
           if (a && (v.pdf || v.notaOrigem)) p.data.addMaterial(a.id, { pdf: v.pdf, notaOrigem: v.notaOrigem });
+          if (a) {
+            try {
+              const caminho = await p._criarNotaAula(a.id);
+              new Notice("Aula e nota criadas: " + caminho);
+            } catch (e) {
+              new Notice("Aula criada, mas a nota n\xE3o p\xF4de ser gerada: " + e.message);
+            }
+          }
           refresh();
         }
       }),
@@ -933,16 +1094,27 @@ var TeslaView = class extends ItemView {
           { key: "pdf", label: "Link do PDF" },
           { key: "notaOrigem", label: "Nota do cofre", placeholder: "caminho/Nota.md" }
         ],
-        onSubmit: (v) => {
+        onSubmit: async (v) => {
           const a = p.data.addMaterial(aulaId, v);
-          if (a) {
-            new Notice("Material adicionado \xE0 aula.");
-            refresh();
-          } else new Notice("Aula n\xE3o encontrada.");
+          if (!a) {
+            new Notice("Aula n\xE3o encontrada.");
+            return;
+          }
+          try {
+            const atualizada = await p._atualizarNotaAula(aulaId);
+            new Notice(atualizada ? "Material salvo no plugin e na nota." : "Material salvo no plugin.");
+          } catch (e) {
+            new Notice("Material salvo no plugin; a nota n\xE3o p\xF4de ser atualizada.");
+          }
+          refresh();
         }
       }),
-      onVista: (id, vista) => {
+      onVista: async (id, vista) => {
         p.data.setVista(id, vista);
+        try {
+          await p._atualizarNotaAula(id);
+        } catch (e) {
+        }
         refresh();
       },
       onNota: (id, nota) => {
@@ -1007,6 +1179,67 @@ var TeslaView = class extends ItemView {
   }
 };
 module.exports = class LaboratorioTeslaPlugin extends Plugin {
+  async _garantirPasta(caminho) {
+    const partes = String(caminho || "").replace(/\\/g, "/").split("/").filter(Boolean);
+    let atual = "";
+    for (const parte of partes) {
+      atual = atual ? atual + "/" + parte : parte;
+      if (!this.app.vault.getAbstractFileByPath(atual)) {
+        try {
+          await this.app.vault.createFolder(atual);
+        } catch (e) {
+        }
+      }
+    }
+  }
+  async _templateNota() {
+    const caminho = "Templates/Cursos-Templates/Tarefas Cursos/M\xF3dulo - 0.md";
+    const arquivo = this.app.vault.getAbstractFileByPath(caminho);
+    if (arquivo && typeof this.app.vault.read === "function") {
+      try {
+        return await this.app.vault.read(arquivo);
+      } catch (e) {
+      }
+    }
+    return Note.TEMPLATE_PADRAO;
+  }
+  async _criarNotaAula(aulaId) {
+    const d = this.data;
+    const a = d.findAula(aulaId);
+    if (!a) return null;
+    const modulo = d.findModulo(a.moduloId);
+    const curso = modulo ? d.findCurso(modulo.cursoId) : null;
+    const conteudo = Note.buildNote(await this._templateNota(), {
+      nomeAula: a.nome,
+      nomeCurso: curso ? curso.nome : "Curso sem nome",
+      nomeModulo: modulo ? modulo.nome : "M\xF3dulo sem nome",
+      linkVideo: a.linkVideo || "",
+      pdfs: a.pdfs || [],
+      vista: !!a.vista
+    });
+    const pasta = d.state.config.pastaNotas || "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos";
+    await this._garantirPasta(pasta);
+    const destino = Note.caminhoUnico(
+      pasta,
+      Note.nomeArquivo(a.nome),
+      (p) => !!this.app.vault.getAbstractFileByPath(p)
+    );
+    await this.app.vault.create(destino, conteudo);
+    d.vincularNota(a.id, destino);
+    return destino;
+  }
+  async _atualizarNotaAula(aulaId) {
+    const a = this.data.findAula(aulaId);
+    if (!a || !a.notaOrigem) return false;
+    const arquivo = this.app.vault.getAbstractFileByPath(a.notaOrigem);
+    if (!arquivo) return false;
+    let texto = await this.app.vault.read(arquivo);
+    const patches = { "Feito": !!a.vista, "Link da Aula": a.linkVideo || "" };
+    if (a.pdfs && a.pdfs.length) patches.pdfs = a.pdfs;
+    texto = Note.atualizarFrontmatter(texto, patches);
+    await this.app.vault.modify(arquivo, texto);
+    return true;
+  }
   async onload() {
     const self = this;
     this.data = new core.LabData({
