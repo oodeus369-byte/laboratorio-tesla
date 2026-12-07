@@ -21,6 +21,12 @@ var require_core = __commonJS({
         d.setDate(d.getDate() + n);
         return dateString(d);
       }
+      function normCategoria(v) {
+        var s = String(v == null ? "" : v).trim();
+        var m = s.match(/^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/);
+        if (m) s = m[1];
+        return s.replace(/^["']+|["']+$/g, "").trim();
+      }
       function normName(v) {
         if (!v) return "";
         var s = String(v).trim();
@@ -50,6 +56,10 @@ var require_core = __commonJS({
           config: Object.assign({
             pastas: [
               "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
+              "Concursos"
+            ],
+            pastasCursos: [
+              "Brain/Estudos/Cursos/Note Cursos",
               "Concursos"
             ],
             pastaNotas: "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
@@ -84,6 +94,9 @@ var require_core = __commonJS({
       };
       LabData.prototype.ensureCurso = function(nome, origem) {
         nome = normName(nome);
+        if (nome.indexOf("/") > -1) {
+          nome = nome.split("/").pop().replace(/\.md$/i, "").trim();
+        }
         if (!nome) return null;
         var c = this.state.cursos.find(function(x) {
           return x.nome === nome;
@@ -151,20 +164,31 @@ var require_core = __commonJS({
       LabData.prototype._today = function() {
         return typeof this.host.dateString === "function" ? this.host.dateString() : dateString();
       };
-      LabData.prototype.isNotePath = function(path) {
+      LabData.prototype._pathIn = function(path, pastas) {
         var p = String(path || "").replace(/\\/g, "/");
-        if (/\/Templates?\//i.test(p) || /\/Templates\//i.test(p)) return false;
-        var pastas = (this.state.config.pastas || []).map(function(x) {
-          return String(x).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+        if (/\/Templates?\//i.test(p)) return false;
+        return (pastas || []).some(function(x) {
+          return p.toLowerCase().indexOf(String(x).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase()) === 0;
         });
-        return pastas.some(function(x) {
-          return p.toLowerCase().indexOf(x) === 0;
-        });
+      };
+      LabData.prototype.isNotePath = function(path) {
+        return this._pathIn(path, this.state.config.pastas);
+      };
+      LabData.prototype.isCursoPath = function(path) {
+        return this._pathIn(path, this.state.config.pastasCursos);
       };
       LabData.prototype.scanVault = function(notes) {
         var self = this;
         var list = Array.isArray(notes) ? notes : [];
         var aplicadas = 0;
+        var categoriaPorCurso = {};
+        list.forEach(function(note) {
+          var path = note && (note.path || note.file);
+          if (!self.isCursoPath(path)) return;
+          var fm = note.frontmatter || {};
+          var cat = normCategoria(fm["Categoria de Estudos"] || fm["categoria de estudos"] || fm["Categoria de estudos"]);
+          if (cat) categoriaPorCurso[noteTitle(path)] = cat;
+        });
         list.forEach(function(note) {
           var path = note && (note.path || note.file);
           if (!self.isNotePath(path)) return;
@@ -178,8 +202,8 @@ var require_core = __commonJS({
           var nomeCurso = asList(fm["Cursos"] || fm["cursos"])[0];
           if (!nomeCurso) nomeCurso = "Cursos sem nome";
           var curso = self.ensureCurso(nomeCurso, "vault");
-          var categoria = normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
-          if (categoria && !curso.categoria) curso.categoria = categoria;
+          var categoria = categoriaPorCurso[nomeCurso] || normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
+          if (categoria) curso.categoria = categoria;
           var modulo = self.ensureModulo(
             curso.id,
             normName(fm["M\xF3dulo"] || fm["modulo"]) || "M\xF3dulo sem nome",
@@ -400,6 +424,7 @@ var require_core = __commonJS({
         dateString,
         addDays,
         normName,
+        normCategoria,
         noteTitle,
         asList,
         normalizeState,
@@ -456,7 +481,11 @@ var require_ui = __commonJS({
         });
         var pctGeral = totalGeral ? Math.round(vistasGeral * 100 / totalGeral) : 0;
         var out = ['<div class="lt-wrap">'];
-        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn" data-act="gerenciar">\u{1F441} Escolher cursos</button><button class="lt-btn primary" data-act="add-curso">\uFF0B Novo curso</button></div></div>');
+        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn" data-act="gerenciar">\u{1F441} Escolher cursos' + (estado.cursos.filter(function(c) {
+          return c.visivel === false;
+        }).length ? " (" + estado.cursos.filter(function(c) {
+          return c.visivel === false;
+        }).length + " oculto)" : "") + '</button><button class="lt-btn primary" data-act="add-curso">\uFF0B Novo curso</button></div></div>');
         out.push('<div class="lt-stats"><div class="lt-stat"><span class="lt-stat-n">' + pctGeral + '%</span><span>Progresso</span></div><div class="lt-stat"><span class="lt-stat-n">' + vistasGeral + "/" + totalGeral + '</span><span>Aulas vistas</span></div><div class="lt-stat"><span class="lt-stat-n">' + fmtTempo(data.tempoTotal()) + '</span><span>Tempo assistido</span></div><div class="lt-stat"><span class="lt-stat-n">' + data.streak() + "</span><span>Sequ\xEAncia (dias)</span></div></div>");
         var grupos = data.categorias();
         if (!grupos.length) {
@@ -802,6 +831,7 @@ var require_note_writer = __commonJS({
           "Link da Aula": dados.linkVideo || "",
           "Cursos": dados.nomeCurso || "Curso sem nome",
           "M\xF3dulo": dados.nomeModulo || "M\xF3dulo sem nome",
+          "Categoria de Estudos": dados.categoria || "",
           "pdfs": dados.pdfs || []
         });
         if (texto.indexOf("{{TITULO}}") > -1) {
@@ -916,6 +946,8 @@ var VisibilityModal = class extends Modal {
       if (pasta) this.data.state.config.pastaNotas = pasta.replace(/\\/g, "/").replace(/\/+$/, "");
       Object.keys(this.boxes).forEach((id) => this.data.setVisivel(id, this.boxes[id].checked));
       this.data.save();
+      const visiveis = this.data.state.cursos.filter((c) => c.visivel !== false).length;
+      new Notice(visiveis + " curso(s) vis\xEDveis no painel.");
       this.close();
       this.onChange();
     };
@@ -1031,7 +1063,7 @@ var TeslaView = class extends ItemView {
         desc: "O curso aparecer\xE1 na entrada do Laborat\xF3rio de Tesla.",
         fields: [
           { key: "nome", label: "Nome do curso", placeholder: "Ex.: Matem\xE1tica do zero" },
-          { key: "categoria", label: "Categoria (opcional)", placeholder: "Ex.: Racioc\xEDnio L\xF3gico" },
+          { key: "categoria", label: "Categoria de Estudos (opcional)", placeholder: "Ex.: Cursos para Concurso P\xFAblico" },
           { key: "descricao", label: "Descri\xE7\xE3o (opcional)" }
         ],
         onSubmit: (v) => {
@@ -1213,6 +1245,7 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       nomeAula: a.nome,
       nomeCurso: curso ? curso.nome : "Curso sem nome",
       nomeModulo: modulo ? modulo.nome : "M\xF3dulo sem nome",
+      categoria: curso ? curso.categoria || "" : "",
       linkVideo: a.linkVideo || "",
       pdfs: a.pdfs || [],
       vista: !!a.vista
