@@ -110,6 +110,8 @@ var require_core = __commonJS({
             notaOrigem: null,
             categoria: null,
             visivel: true,
+            banner: null,
+            bannerUrl: "",
             criadoEm: this._today()
           };
           this.state.cursos.push(c);
@@ -188,6 +190,13 @@ var require_core = __commonJS({
           var fm = note.frontmatter || {};
           var cat = normCategoria(fm["Categoria de Estudos"] || fm["categoria de estudos"] || fm["Categoria de estudos"]);
           if (cat) categoriaPorCurso[noteTitle(path)] = cat;
+          var banner = String(fm["banner"] || fm["Banner"] || "").trim();
+          var tituloCurso = noteTitle(path);
+          self.cursosPorTitulo = self.cursosPorTitulo || {};
+          self.cursosPorTitulo[tituloCurso] = {
+            banner: banner || null,
+            notaOrigem: path
+          };
         });
         list.forEach(function(note) {
           var path = note && (note.path || note.file);
@@ -204,6 +213,14 @@ var require_core = __commonJS({
           var curso = self.ensureCurso(nomeCurso, "vault");
           var categoria = categoriaPorCurso[nomeCurso] || normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
           if (categoria) curso.categoria = categoria;
+          var infoCurso = self.cursosPorTitulo && self.cursosPorTitulo[nomeCurso];
+          if (infoCurso) {
+            if (infoCurso.notaOrigem) curso.notaOrigem = infoCurso.notaOrigem;
+            if (infoCurso.banner) curso.banner = infoCurso.banner;
+          }
+          if (curso.banner && typeof self.host.resolveBanner === "function") {
+            curso.bannerUrl = self.host.resolveBanner(curso.banner) || "";
+          }
           var modulo = self.ensureModulo(
             curso.id,
             normName(fm["M\xF3dulo"] || fm["modulo"]) || "M\xF3dulo sem nome",
@@ -328,6 +345,14 @@ var require_core = __commonJS({
         return this.state.aulas.reduce(function(t, a) {
           return t + (a.tempoAssistido || 0);
         }, 0);
+      };
+      LabData.prototype.setBanner = function(cursoId, valor) {
+        var c = this.findCurso(cursoId);
+        if (!c) return null;
+        c.banner = String(valor || "").trim() || null;
+        c.bannerUrl = c.banner && typeof this.host.resolveBanner === "function" ? this.host.resolveBanner(c.banner) || "" : "";
+        this.save();
+        return c;
       };
       LabData.prototype.vincularNota = function(aulaId, path) {
         var a = this.findAula(aulaId);
@@ -499,7 +524,7 @@ var require_ui = __commonJS({
             var mods = data.state.modulos.filter(function(m) {
               return m.cursoId === c.id;
             }).length;
-            out.push('<div class="concurso-card lt-card-curso" data-act="abrir-curso" data-id="' + esc(c.id) + '"><div class="card-top-stripe"></div><div class="card-body"><div class="card-inst"><div class="card-inst-info"><div class="card-nome">' + esc(c.nome) + '</div><div class="card-banca">' + esc(c.categoria || "Curso do cofre") + '</div><div class="card-cargo">' + mods + " m\xF3dulo(s) \xB7 " + p.total + ' aula(s)</div></div></div><div class="card-stats"><div class="card-stat"><div class="card-stat-val">' + p.total + '</div><div class="card-stat-label">Aulas</div></div><div class="card-stat"><div class="card-stat-val">' + p.vistas + '</div><div class="card-stat-label">Vistas</div></div><div class="card-stat"><div class="card-stat-val">' + p.pct + '%</div><div class="card-stat-label">Progresso</div></div></div><div class="card-prog-head"><div class="card-prog-main"><span>Progresso</span><span class="card-prog-total">' + p.vistas + " / " + p.total + " (" + p.pct + '%)</span></div></div><div class="card-prog-bar"><div class="card-prog-fill" style="width:' + p.pct + '%"></div></div></div><div class="card-footer"><div class="card-last-study">' + (c.fonte === "vault" ? "Sincronizado do cofre" : "Cadastro manual") + '</div><div class="card-enter">Abrir \u2192</div></div></div>');
+            out.push('<div class="concurso-card lt-card-curso" data-act="abrir-curso" data-id="' + esc(c.id) + '"><div class="card-top-stripe"></div>' + (c.bannerUrl ? '<div class="card-banner"><img src="' + esc(c.bannerUrl) + '" alt="Capa de ' + esc(c.nome) + '"></div>' : "") + '<div class="card-body"><div class="card-inst"><div class="card-inst-info"><div class="card-nome">' + esc(c.nome) + '</div><div class="card-banca">' + esc(c.categoria || "Curso do cofre") + '</div><div class="card-cargo">' + mods + " m\xF3dulo(s) \xB7 " + p.total + ' aula(s)</div></div></div><div class="card-stats"><div class="card-stat"><div class="card-stat-val">' + p.total + '</div><div class="card-stat-label">Aulas</div></div><div class="card-stat"><div class="card-stat-val">' + p.vistas + '</div><div class="card-stat-label">Vistas</div></div><div class="card-stat"><div class="card-stat-val">' + p.pct + '%</div><div class="card-stat-label">Progresso</div></div></div><div class="card-prog-head"><div class="card-prog-main"><span>Progresso</span><span class="card-prog-total">' + p.vistas + " / " + p.total + " (" + p.pct + '%)</span></div></div><div class="card-prog-bar"><div class="card-prog-fill" style="width:' + p.pct + '%"></div></div></div><div class="card-footer"><div class="card-last-study">' + (c.fonte === "vault" ? "Sincronizado do cofre" : "Cadastro manual") + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="set-banner" data-id="' + esc(c.id) + '">\u{1F5BC} Capa</button><div class="card-enter">Abrir \u2192</div></div></div></div>');
           });
           out.push("</div></section>");
         });
@@ -582,6 +607,7 @@ var require_ui = __commonJS({
           else if (act === "abrir-curso" && h.onAbrirCurso) h.onAbrirCurso(id);
           else if (act === "abrir-aula" && h.onAbrirAula) h.onAbrirAula(id);
           else if (act === "sync" && h.onSync) h.onSync();
+          else if (act === "set-banner" && h.onSetBanner) h.onSetBanner(id);
           else if (act === "add-curso" && h.onAddCurso) h.onAddCurso();
           else if (act === "gerenciar" && h.onGerenciar) h.onGerenciar();
           else if (act === "add-mod" && h.onAddModulo) h.onAddModulo(id);
@@ -658,6 +684,9 @@ var require_style = __commonJS({
         "overflow:hidden;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;height:100%}",
         ".lt-wrap .concurso-card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,.3)}",
         ".lt-wrap .card-top-stripe{height:3px;background:linear-gradient(135deg,var(--accent),var(--accent2))}",
+        ".lt-wrap .card-banner{height:120px;overflow:hidden;background:var(--bg3);border-bottom:1px solid var(--border)}",
+        ".lt-wrap .card-banner img{width:100%;height:100%;object-fit:cover;display:block}",
+        ".lt-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
         ".lt-wrap .card-body{padding:20px;flex:1}",
         ".lt-wrap .card-nome{font-size:16px;font-weight:700;color:var(--text);overflow-wrap:anywhere}",
         ".lt-wrap .card-banca{font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;margin-top:3px}",
@@ -826,14 +855,16 @@ var require_note_writer = __commonJS({
       function buildNote(template, dados) {
         var base = template && template.trim() ? template : TEMPLATE_PADRAO;
         var titulo = dados.nomeAula || "Aula";
-        var texto = atualizarFrontmatter(base, {
+        var patches = {
           "Feito": !!dados.vista,
           "Link da Aula": dados.linkVideo || "",
           "Cursos": dados.nomeCurso || "Curso sem nome",
           "M\xF3dulo": dados.nomeModulo || "M\xF3dulo sem nome",
           "Categoria de Estudos": dados.categoria || "",
           "pdfs": dados.pdfs || []
-        });
+        };
+        if (dados.banner) patches.banner = dados.banner;
+        var texto = atualizarFrontmatter(base, patches);
         if (texto.indexOf("{{TITULO}}") > -1) {
           texto = texto.replace("{{TITULO}}", titulo);
         } else if (!/^#\s/m.test(texto.replace(/^---[\s\S]*?---/, ""))) {
@@ -870,7 +901,7 @@ var require_note_writer = __commonJS({
 });
 
 // src/entry.js
-var { Plugin, ItemView, Notice, Modal } = require("obsidian");
+var { Plugin, ItemView, Notice, Modal, FuzzySuggestModal } = require("obsidian");
 var core = require_core();
 var ui = require_ui();
 var CSS = require_style();
@@ -896,6 +927,16 @@ var FormModal = class extends Modal {
       this.inputs[f.key] = input;
     });
     const row = el.createDiv({ cls: "lt-modal-actions" });
+    (o.extra || []).forEach((x) => {
+      row.createEl("button", { text: x.label }).onclick = () => {
+        const v = {};
+        Object.keys(this.inputs).forEach((k) => {
+          v[k] = String(this.inputs[k].value || "").trim();
+        });
+        this.close();
+        x.onClick(v);
+      };
+    });
     row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
     row.createEl("button", { text: o.ok || "Salvar", cls: "mod-cta" }).onclick = () => {
       const v = {};
@@ -908,6 +949,21 @@ var FormModal = class extends Modal {
   }
   onClose() {
     this.contentEl.empty();
+  }
+};
+var ImagePickerModal = class extends FuzzySuggestModal {
+  constructor(app, cb) {
+    super(app);
+    this.cb = cb;
+  }
+  getItems() {
+    return this.app.vault.getFiles().filter((f) => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(f.path));
+  }
+  getItemText(item) {
+    return item.path;
+  }
+  onChooseItem(item) {
+    if (this.cb) this.cb(item.path);
   }
 };
 var VisibilityModal = class extends Modal {
@@ -1048,6 +1104,38 @@ var TeslaView = class extends ItemView {
       onAbrirCurso: (cursoId) => view.ir({ pagina: "curso", cursoId }),
       onAbrirAula: (aulaId) => view.ir({ pagina: "aula", aulaId }),
       onGerenciar: () => new VisibilityModal(p.app, p.data, () => view.rerender()).open(),
+      onSetBanner: (cursoId, preenchido) => {
+        const curso = p.data.findCurso(cursoId);
+        form({
+          title: "Capa do curso",
+          desc: "Use [[imagem.jpg]] do cofre, um caminho do vault ou uma URL externa.",
+          fields: [{
+            key: "banner",
+            label: "Banner",
+            value: preenchido || curso && curso.banner || "",
+            placeholder: "[[Pasted image 20260823014457.png]]"
+          }],
+          extra: [{
+            label: "Buscar imagem no vault",
+            onClick: () => new ImagePickerModal(p.app, (caminho) => {
+              view.handlers().onSetBanner(cursoId, "[[" + caminho + "]]");
+            }).open()
+          }],
+          onSubmit: async (v) => {
+            const c = p.data.setBanner(cursoId, v.banner);
+            if (!c) {
+              new Notice("Curso n\xE3o encontrado.");
+              return;
+            }
+            try {
+              await p._atualizarBannerNotaCurso(cursoId);
+            } catch (e) {
+            }
+            refresh();
+            new Notice(c.bannerUrl ? "Capa do curso atualizada." : "Banner salvo (imagem n\xE3o encontrada).");
+          }
+        });
+      },
       onSync: () => {
         const notas = p.app.vault.getMarkdownFiles().map((f) => ({
           path: f.path,
@@ -1224,6 +1312,31 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       }
     }
   }
+  _resolverBanner(valor) {
+    const raw = String(valor || "").trim().replace(/^\[\[|\]\]$/g, "").replace(/\.md$/i, "").trim();
+    if (!raw) return "";
+    if (/^https?:\/\//i.test(raw)) return raw;
+    let arquivo = this.app.metadataCache.getFirstLinkpathDest(raw, "") || this.app.vault.getAbstractFileByPath(raw);
+    if (!arquivo) {
+      arquivo = this.app.vault.getFiles().find((f) => f.name === raw || f.path.endsWith("/" + raw) || f.path === raw);
+    }
+    if (!arquivo) return "";
+    try {
+      return this.app.vault.adapter.getResourcePath(arquivo.path);
+    } catch (e) {
+      return "";
+    }
+  }
+  async _atualizarBannerNotaCurso(cursoId) {
+    const c = this.data.findCurso(cursoId);
+    if (!c || !c.notaOrigem) return false;
+    const arquivo = this.app.vault.getAbstractFileByPath(c.notaOrigem);
+    if (!arquivo) return false;
+    let texto = await this.app.vault.read(arquivo);
+    texto = Note.atualizarFrontmatter(texto, { "banner": c.banner || "" });
+    await this.app.vault.modify(arquivo, texto);
+    return true;
+  }
   async _templateNota() {
     const caminho = "Templates/Cursos-Templates/Tarefas Cursos/M\xF3dulo - 0.md";
     const arquivo = this.app.vault.getAbstractFileByPath(caminho);
@@ -1246,6 +1359,7 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       nomeCurso: curso ? curso.nome : "Curso sem nome",
       nomeModulo: modulo ? modulo.nome : "M\xF3dulo sem nome",
       categoria: curso ? curso.categoria || "" : "",
+      banner: curso ? curso.banner || "" : "",
       linkVideo: a.linkVideo || "",
       pdfs: a.pdfs || [],
       vista: !!a.vista
@@ -1281,7 +1395,8 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       dateString: () => {
         const d = /* @__PURE__ */ new Date();
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      }
+      },
+      resolveBanner: (v) => self._resolverBanner(v)
     });
     this.registerView(VIEW_TYPE, (leaf) => new TeslaView(leaf, this));
     this.addRibbonIcon("flask-conical", "Abrir Laborat\xF3rio de Tesla", () => this.activate());
