@@ -14,6 +14,8 @@ Navegação: **cartões de curso agrupados por `Categoria de Estudos`** → cliq
 
 As categorias vêm das notas de curso em `Brain/Estudos/Cursos/Note Cursos` (ex.: “Cursos para Concurso Público”, “Música”, “Técnico Profissionalizante”). `matéria do concurso:` só é usado como fallback.
 
+A **capa** de cada curso vem de `banner:` na nota de curso — pode ser `[[imagem.jpg]]` do cofre ou uma URL externa. No card do curso, o botão **🖼 Capa** permite trocar a imagem (com botão “Buscar imagem no vault”); a nota de curso vinculada é atualizada junto.
+
 ## Botões
 
 - **＋ Novo curso**, **＋ Módulo**, **＋ Aula**, **＋ Material / link** e **＋ Flashcard** abrem formulários nativos do Obsidian. Não usam `prompt()`.
