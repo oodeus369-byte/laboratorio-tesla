@@ -10,7 +10,9 @@ Plugin Obsidian para acompanhar **cursos com aulas em vídeo**: cursos → módu
 
 Abra pelo ícone de laboratório na barra lateral ou pelo comando **Abrir Laboratório de Tesla**.
 
-Navegação: **cartões de curso por categoria** → clique no curso (módulos e aulas) → clique na aula (materiais).
+Navegação: **cartões de curso agrupados por `Categoria de Estudos`** → clique no curso (módulos e aulas) → clique na aula (materiais).
+
+As categorias vêm das notas de curso em `Brain/Estudos/Cursos/Note Cursos` (ex.: “Cursos para Concurso Público”, “Música”, “Técnico Profissionalizante”). `matéria do concurso:` só é usado como fallback.
 
 ## Botões
 
