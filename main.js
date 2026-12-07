@@ -63,6 +63,7 @@ var require_core = __commonJS({
               "Concursos"
             ],
             pastaNotas: "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
+            tema: "bobina",
             ultimaSync: null
           }, s.config || {})
         };
@@ -346,6 +347,14 @@ var require_core = __commonJS({
           return t + (a.tempoAssistido || 0);
         }, 0);
       };
+      LabData.prototype.setTema = function(id) {
+        this.state.config.tema = String(id || "bobina");
+        this.save();
+        return this.state.config.tema;
+      };
+      LabData.prototype.getTema = function() {
+        return this.state.config.tema || "bobina";
+      };
       LabData.prototype.setBanner = function(cursoId, valor) {
         var c = this.findCurso(cursoId);
         if (!c) return null;
@@ -505,8 +514,8 @@ var require_ui = __commonJS({
           vistasGeral += p.vistas;
         });
         var pctGeral = totalGeral ? Math.round(vistasGeral * 100 / totalGeral) : 0;
-        var out = ['<div class="lt-wrap">'];
-        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn" data-act="gerenciar">\u{1F441} Escolher cursos' + (estado.cursos.filter(function(c) {
+        var out = ['<div class="lt-wrap" data-lt-theme="' + esc(data.getTema()) + '">'];
+        out.push('<div class="lt-top"><div><h1>Laborat\xF3rio de Tesla</h1><div class="lt-sub">Seus cursos, m\xF3dulos e aulas em v\xEDdeo</div></div><div class="lt-top-btns"><button class="lt-btn" data-act="tema">\u{1F3A8} Tema</button><button class="lt-btn" data-act="sync">\u21BB Sincronizar notas</button><button class="lt-btn" data-act="gerenciar">\u{1F441} Escolher cursos' + (estado.cursos.filter(function(c) {
           return c.visivel === false;
         }).length ? " (" + estado.cursos.filter(function(c) {
           return c.visivel === false;
@@ -537,7 +546,7 @@ var require_ui = __commonJS({
         var c = data.findCurso(route.cursoId);
         if (!c) return renderInicio(root, data, h);
         var p = data.progresso(c.id);
-        var out = ['<div class="lt-wrap">'];
+        var out = ['<div class="lt-wrap" data-lt-theme="' + esc(data.getTema()) + '">'];
         out.push(topbar(c.nome, (c.categoria || "Sem categoria") + " \xB7 " + p.pct + "% conclu\xEDdo", [
           { act: "sync", label: "\u21BB Sincronizar" },
           { act: "add-mod", id: c.id, label: "\uFF0B M\xF3dulo", classe: "primary" }
@@ -573,7 +582,7 @@ var require_ui = __commonJS({
         if (!a) return renderInicio(root, data, h);
         var modulo = data.findModulo(a.moduloId);
         var curso = modulo ? data.findCurso(modulo.cursoId) : null;
-        var out = ['<div class="lt-wrap">'];
+        var out = ['<div class="lt-wrap" data-lt-theme="' + esc(data.getTema()) + '">'];
         out.push(topbar(a.nome, (curso ? curso.nome + " \xB7 " : "") + (modulo ? modulo.nome : ""), []));
         out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div><button class="lt-mini" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-material-list">');
         var tem = false;
@@ -607,6 +616,7 @@ var require_ui = __commonJS({
           else if (act === "abrir-curso" && h.onAbrirCurso) h.onAbrirCurso(id);
           else if (act === "abrir-aula" && h.onAbrirAula) h.onAbrirAula(id);
           else if (act === "sync" && h.onSync) h.onSync();
+          else if (act === "tema" && h.onTema) h.onTema();
           else if (act === "set-banner" && h.onSetBanner) h.onSetBanner(id);
           else if (act === "add-curso" && h.onAddCurso) h.onAddCurso();
           else if (act === "gerenciar" && h.onGerenciar) h.onGerenciar();
@@ -643,21 +653,152 @@ var require_ui = __commonJS({
   }
 });
 
+// src/themes.js
+var require_themes = __commonJS({
+  "src/themes.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      var TEMAS = [
+        {
+          id: "bobina",
+          nome: "Bobina de Tesla",
+          desc: "Grafite e violeta el\xE9trico \u2014 a identidade do laborat\xF3rio.",
+          cores: {
+            bg2: "#12141c",
+            bg3: "#1b1f2c",
+            border: "#252a3a",
+            border2: "#343a52",
+            text: "#eef0f8",
+            text2: "#f4f5fb",
+            text3: "#a9aec7",
+            accent: "#8b6cff",
+            accent2: "#4f9cff",
+            green: "#3ecf8e",
+            yellow: "#ffd166",
+            orange: "#f5874a",
+            red: "#f55a5a"
+          }
+        },
+        {
+          id: "caderno",
+          nome: "Caderno de Laborat\xF3rio",
+          desc: "Papel claro e tinta azul \u2014 leitura longa sem fadiga.",
+          cores: {
+            bg2: "#f6f1e6",
+            bg3: "#ede6d6",
+            border: "#d6cdb8",
+            border2: "#c3b89e",
+            text: "#26324a",
+            text2: "#1e2940",
+            text3: "#6e6a5c",
+            accent: "#2f5fa8",
+            accent2: "#7a5cc6",
+            green: "#2f8a63",
+            yellow: "#b8862b",
+            orange: "#b96a3a",
+            red: "#b23939"
+          }
+        },
+        {
+          id: "painel",
+          nome: "Painel de Instrumentos",
+          desc: "Preto de instrumento, ciano e verde-lim\xE3o \u2014 t\xE9cnica e m\xE9tricas.",
+          cores: {
+            bg2: "#0b0f11",
+            bg3: "#121a1d",
+            border: "#223034",
+            border2: "#2f4247",
+            text: "#e6f5f2",
+            text2: "#f0fffb",
+            text3: "#8fb2ad",
+            accent: "#37e0cf",
+            accent2: "#b6e84a",
+            green: "#6ee7a8",
+            yellow: "#e5d35b",
+            orange: "#ef9a4c",
+            red: "#f26868"
+          }
+        },
+        {
+          id: "ambar",
+          nome: "\xC2mbar Noturno",
+          desc: "Marrom escuro e \xE2mbar \u2014 estudo \xE0 noite com menos luz azul.",
+          cores: {
+            bg2: "#1a1512",
+            bg3: "#241d18",
+            border: "#3a2e26",
+            border2: "#4d3d32",
+            text: "#f2e6d6",
+            text2: "#fbf1e4",
+            text3: "#b6a28e",
+            accent: "#f0b45c",
+            accent2: "#d9793d",
+            green: "#8fc97a",
+            yellow: "#ffd98a",
+            orange: "#ff9d5c",
+            red: "#e46a5a"
+          }
+        },
+        {
+          id: "minimal",
+          nome: "Minimal Lab",
+          desc: "Neutro e discreto \u2014 n\xE3o briga com o tema do cofre.",
+          cores: {
+            bg2: "#181a1f",
+            bg3: "#202329",
+            border: "#30343d",
+            border2: "#3d424e",
+            text: "#e8eaf0",
+            text2: "#f2f3f7",
+            text3: "#a3a7b4",
+            accent: "#9aa4b8",
+            accent2: "#c2c9d6",
+            green: "#69b98d",
+            yellow: "#d8c07a",
+            orange: "#cf946b",
+            red: "#d97a7a"
+          }
+        }
+      ];
+      function themeCss() {
+        var partes = [];
+        TEMAS.forEach(function(t) {
+          var v = t.cores;
+          partes.push('.lt-wrap[data-lt-theme="' + t.id + '"],body[data-lt-theme="' + t.id + '"]{');
+          Object.keys(v).forEach(function(k) {
+            partes.push("--lt-" + k + ":" + v[k] + ";");
+          });
+          partes.push("}");
+        });
+        return partes.join("\n");
+      }
+      var api = { TEMAS, themeCss };
+      global.LabTeslaThemes = api;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = api;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
 // src/style.js
 var require_style = __commonJS({
   "src/style.js"(exports2, module2) {
     (function(global) {
       "use strict";
+      var Themes2 = require_themes();
       var CSS2 = [
-        ".lt-wrap{--bg2:var(--background-secondary,#13161e);--bg3:var(--background-tertiary,#1a1e2a);",
-        "--border:var(--background-modifier-border,#252836);--border2:var(--background-modifier-border-hover,#2e3347);",
-        "--accent:#4f8ef7;--accent2:#7c5cfc;--text:var(--text-normal,#e8eaf2);--text2:var(--text-normal,#f1f2f6);",
-        "--text3:var(--text-muted,#a1a6c2);--green:#3ecf8e;--yellow:#ffd700;--orange:#f5874a;--red:#f55a5a;",
+        ".lt-wrap{--bg2:var(--lt-bg2,var(--background-secondary,#13161e));",
+        "--bg3:var(--lt-bg3,var(--background-tertiary,#1a1e2a));",
+        "--border:var(--lt-border,var(--background-modifier-border,#252836));",
+        "--border2:var(--lt-border2,var(--background-modifier-border-hover,#2e3347));",
+        "--accent:var(--lt-accent,#8b6cff);--accent2:var(--lt-accent2,#4f9cff);",
+        "--text:var(--lt-text,var(--text-normal,#eef0f8));--text2:var(--lt-text2,var(--text-normal,#f4f5fb));",
+        "--text3:var(--lt-text3,var(--text-muted,#a9aec7));--green:var(--lt-green,#3ecf8e);",
+        "--yellow:var(--lt-yellow,#ffd166);--orange:var(--lt-orange,#f5874a);--red:var(--lt-red,#f55a5a);",
         "background:var(--bg2);color:var(--text);font-family:var(--font-interface,Inter,sans-serif);",
         "padding:20px;overflow-y:auto;height:100%;box-sizing:border-box}",
         ".lt-wrap .lt-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}",
         ".lt-wrap .lt-top-title{display:flex;gap:10px;align-items:center;min-width:0}",
-        ".lt-wrap h1{font-size:22px;margin:0;overflow-wrap:anywhere}",
+        ".lt-wrap h1{font-size:22px;margin:0;overflow-wrap:anywhere;color:var(--text)}",
         ".lt-sub{font-size:12px;color:var(--text3);margin-top:4px;overflow-wrap:anywhere}",
         ".lt-top-btns{display:flex;flex-wrap:wrap;gap:8px}",
         ".lt-btn,.lt-mini{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--border2);",
@@ -676,6 +817,7 @@ var require_style = __commonJS({
         ".lt-wrap .section-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}",
         ".lt-wrap .section-kicker{font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:1px}",
         ".lt-wrap .section-title{font-size:18px;font-weight:700;color:var(--text);margin-top:3px}",
+        ".lt-wrap h2{color:var(--text)}",
         ".lt-wrap .section-desc{font-size:12px;color:var(--text3);margin-top:2px}",
         ".lt-wrap .section-count{font-size:11px;color:var(--text3);border:1px solid var(--border);",
         "border-radius:20px;padding:4px 12px;background:var(--bg3)}",
@@ -749,16 +891,26 @@ var require_style = __commonJS({
         " .lt-linha-acoes{width:100%}",
         "}",
         "/* Formul\xE1rios nativos (fora da view) */",
-        ".lt-modal-desc{font-size:12px;color:var(--text-muted,#a1a6c2);margin:4px 0 12px}",
+        "body[data-lt-theme]{--lt-modal-bg:var(--lt-bg2,#12141c);--lt-modal-line:var(--lt-border2,#343a52);",
+        "--lt-modal-text:var(--lt-text,#eef0f8);--lt-modal-muted:var(--lt-text3,#a9aec7)}",
+        ".lt-modal-desc{font-size:12px;color:var(--lt-modal-muted,#a9aec7);margin:4px 0 12px}",
         ".lt-modal-label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;}",
         ".lt-modal-label + input,.lt-modal-label + textarea{width:100%;box-sizing:border-box;",
-        "padding:8px;border-radius:8px;border:1px solid var(--background-modifier-border,#2e3347);",
-        "background:var(--background-primary,#13161e);color:var(--text-normal,#e8eaf2);font-family:inherit;font-size:13px}",
+        "padding:8px;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);",
+        "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);font-family:inherit;font-size:13px}",
         ".lt-modal-label + textarea{min-height:60px;resize:vertical}",
         ".lt-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}",
         ".lt-vis-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;",
-        "border:1px solid var(--background-modifier-border,#2e3347);border-radius:8px;padding:8px}",
-        ".lt-vis-row{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0}"
+        "border:1px solid var(--lt-modal-line,#343a52);border-radius:8px;padding:8px}",
+        ".lt-vis-row{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0}",
+        ".lt-tema-opcao{display:flex;gap:10px;align-items:flex-start;padding:10px;margin:6px 0;",
+        "border:1px solid var(--lt-modal-line,#343a52);border-radius:10px;background:var(--lt-modal-bg,#12141c);cursor:pointer}",
+        ".lt-tema-opcao:hover{border-color:var(--lt-accent,#8b6cff)}",
+        ".lt-tema-info{flex:1 1 auto;color:var(--lt-modal-text,#eef0f8);font-size:13px}",
+        ".lt-tema-info .lt-modal-desc{margin:3px 0 0}",
+        ".lt-tema-swatches{display:flex;gap:3px}",
+        ".lt-tema-swatch{display:block;width:14px;height:24px;border-radius:4px;border:1px solid rgba(255,255,255,.15)}",
+        Themes2.themeCss()
       ].join("\n");
       global.LabTeslaStyle = CSS2;
       if (typeof module2 !== "undefined" && module2.exports) module2.exports = CSS2;
@@ -906,6 +1058,7 @@ var core = require_core();
 var ui = require_ui();
 var CSS = require_style();
 var Note = require_note_writer();
+var Themes = require_themes();
 var VIEW_TYPE = "laboratorio-tesla-view";
 var STYLE_ID = "lt-lab-style";
 var FormModal = class extends Modal {
@@ -945,6 +1098,48 @@ var FormModal = class extends Modal {
       });
       this.close();
       if (o.onSubmit) o.onSubmit(v);
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
+var TemaModal = class extends Modal {
+  constructor(app, atual, onEscolher) {
+    super(app);
+    this.atual = atual;
+    this.onEscolher = onEscolher;
+    this.selecionado = atual;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "Tema do Laborat\xF3rio de Tesla" });
+    el.createEl("p", {
+      text: "Escolha como o painel e os formul\xE1rios devem aparecer. Voc\xEA pode trocar quando quiser.",
+      cls: "lt-modal-desc"
+    });
+    Themes.TEMAS.forEach((t) => {
+      const linha = el.createDiv({ cls: "lt-tema-opcao" });
+      const radio = linha.createEl("input", { type: "radio", attr: { name: "lt-tema" } });
+      radio.value = t.id;
+      radio.checked = t.id === this.atual;
+      radio.onchange = () => {
+        this.selecionado = t.id;
+      };
+      const info = linha.createDiv({ cls: "lt-tema-info" });
+      info.createEl("b", { text: t.nome });
+      info.createEl("div", { text: t.desc, cls: "lt-modal-desc" });
+      const swatches = linha.createDiv({ cls: "lt-tema-swatches" });
+      [t.cores.bg2, t.cores.accent, t.cores.accent2, t.cores.green].forEach((c) => {
+        swatches.createSpan({ cls: "lt-tema-swatch" }).style.background = c;
+      });
+    });
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Aplicar", cls: "mod-cta" }).onclick = () => {
+      const id = this.selecionado;
+      this.close();
+      if (this.onEscolher) this.onEscolher(id);
     };
   }
   onClose() {
@@ -1047,6 +1242,7 @@ var TeslaView = class extends ItemView {
       document.head.appendChild(s);
     }
     s.textContent = CSS;
+    document.body.setAttribute("data-lt-theme", this.plugin.data.getTema());
   }
   render() {
     this.injectCss();
@@ -1104,6 +1300,13 @@ var TeslaView = class extends ItemView {
       onAbrirCurso: (cursoId) => view.ir({ pagina: "curso", cursoId }),
       onAbrirAula: (aulaId) => view.ir({ pagina: "aula", aulaId }),
       onGerenciar: () => new VisibilityModal(p.app, p.data, () => view.rerender()).open(),
+      onTema: () => new TemaModal(p.app, p.data.getTema(), (id) => {
+        p.data.setTema(id);
+        document.body.setAttribute("data-lt-theme", id);
+        refresh();
+        const t = Themes.TEMAS.find((x) => x.id === id);
+        new Notice("Tema: " + (t ? t.nome : id));
+      }).open(),
       onSetBanner: (cursoId, preenchido) => {
         const curso = p.data.findCurso(cursoId);
         form({
