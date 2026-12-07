@@ -683,6 +683,7 @@ var require_themes = __commonJS({
           id: "caderno",
           nome: "Caderno de Laborat\xF3rio",
           desc: "Papel claro e tinta azul \u2014 leitura longa sem fadiga.",
+          claro: true,
           cores: {
             bg2: "#f6f1e6",
             bg3: "#ede6d6",
@@ -757,6 +758,147 @@ var require_themes = __commonJS({
             yellow: "#d8c07a",
             orange: "#cf946b",
             red: "#d97a7a"
+          }
+        },
+        {
+          id: "osciloscopio",
+          nome: "Oscilosc\xF3pio",
+          desc: "F\xF3sforo verde sobre preto \u2014 laborat\xF3rio de instrumentos anal\xF3gicos.",
+          cores: {
+            bg2: "#070d0a",
+            bg3: "#0e1813",
+            border: "#1d3327",
+            border2: "#2b4b39",
+            text: "#d8ffe9",
+            text2: "#ecfff4",
+            text3: "#7fae94",
+            accent: "#39ff9e",
+            accent2: "#28d6c4",
+            green: "#6dffa8",
+            yellow: "#d8e85a",
+            orange: "#ffab52",
+            red: "#ff6b6b"
+          }
+        },
+        {
+          id: "artico",
+          nome: "Laborat\xF3rio \xC1rtico",
+          desc: "Branco cl\xEDnico e ciano \u2014 limpo, frio e muito leg\xEDvel.",
+          claro: true,
+          cores: {
+            bg2: "#f2f7f9",
+            bg3: "#e4eef2",
+            border: "#c8d9e0",
+            border2: "#adc5cf",
+            text: "#16323d",
+            text2: "#0d2530",
+            text3: "#5f7b87",
+            accent: "#0e7c86",
+            accent2: "#3b8fb5",
+            green: "#2a8a72",
+            yellow: "#b9902f",
+            orange: "#c27043",
+            red: "#bb4b52"
+          }
+        },
+        {
+          id: "cobre",
+          nome: "Cobre e Ard\xF3sia",
+          desc: "Ard\xF3sia escura com cobre e dourado \u2014 a era das bobinas.",
+          cores: {
+            bg2: "#1b1e22",
+            bg3: "#262a2f",
+            border: "#393e45",
+            border2: "#4b525b",
+            text: "#f0e7dc",
+            text2: "#fbf3e9",
+            text3: "#ac9b8a",
+            accent: "#d18b57",
+            accent2: "#e0bd78",
+            green: "#8fb98a",
+            yellow: "#e8c877",
+            orange: "#e3975f",
+            red: "#d9736a"
+          }
+        },
+        {
+          id: "violeta",
+          nome: "Violeta Profunda",
+          desc: "\xCDndigo profundo com magenta \u2014 experiments noturnos.",
+          cores: {
+            bg2: "#140f24",
+            bg3: "#1f1834",
+            border: "#322752",
+            border2: "#443668",
+            text: "#eee6ff",
+            text2: "#f7f1ff",
+            text3: "#a99bc7",
+            accent: "#c77dff",
+            accent2: "#ff6b9a",
+            green: "#67d9b0",
+            yellow: "#f0cf73",
+            orange: "#f59a6a",
+            red: "#f2698f"
+          }
+        },
+        {
+          id: "campo",
+          nome: "Caderno de Campo",
+          desc: "Oliva e papel kaki \u2014 anota\xE7\xF5es de campo e observa\xE7\xF5es.",
+          cores: {
+            bg2: "#20241c",
+            bg3: "#2b3026",
+            border: "#3d4534",
+            border2: "#505a44",
+            text: "#e8e6d2",
+            text2: "#f5f2df",
+            text3: "#a7ab90",
+            accent: "#b7c47e",
+            accent2: "#d8c896",
+            green: "#9bcf78",
+            yellow: "#e0cf7a",
+            orange: "#d9995c",
+            red: "#d48070"
+          }
+        },
+        {
+          id: "acdc",
+          nome: "Tesla AC/DC",
+          desc: "Preto profundo, vermelho e dourado \u2014 corrente alternada.",
+          cores: {
+            bg2: "#100d0d",
+            bg3: "#1b1513",
+            border: "#332623",
+            border2: "#4a3730",
+            text: "#fbeee9",
+            text2: "#fff6f2",
+            text3: "#bfa9a1",
+            accent: "#e5484d",
+            accent2: "#f5c96b",
+            green: "#6dc79a",
+            yellow: "#ffd880",
+            orange: "#f08a55",
+            red: "#ff5f62"
+          }
+        },
+        {
+          id: "grafite-azul",
+          nome: "Grafite Azul",
+          desc: "Azul-marinho e a\xE7o \u2014 s\xF3brio, t\xE9cnico e escuro.",
+          cores: {
+            bg2: "#101a2b",
+            bg3: "#18263c",
+            border: "#273a56",
+            border2: "#36506f",
+            text: "#e6efff",
+            text2: "#f4f8ff",
+            text3: "#9bb4d4",
+            accent: "#5aa9e6",
+            accent2: "#a9c6e3",
+            green: "#63c6a4",
+            yellow: "#e2c877",
+            orange: "#e09a67",
+            red: "#e57474"
           }
         }
       ];
@@ -1118,7 +1260,7 @@ var TemaModal = class extends Modal {
       text: "Escolha como o painel e os formul\xE1rios devem aparecer. Voc\xEA pode trocar quando quiser.",
       cls: "lt-modal-desc"
     });
-    Themes.TEMAS.forEach((t) => {
+    Themes.TEMAS.slice().sort((a, b) => (a.claro ? 1 : 0) - (b.claro ? 1 : 0)).forEach((t) => {
       const linha = el.createDiv({ cls: "lt-tema-opcao" });
       const radio = linha.createEl("input", { type: "radio", attr: { name: "lt-tema" } });
       radio.value = t.id;
