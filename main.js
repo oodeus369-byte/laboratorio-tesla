@@ -549,7 +549,7 @@ var require_ui = __commonJS({
             var mods = data.state.modulos.filter(function(m) {
               return m.cursoId === c.id;
             }).length;
-            out.push('<div class="concurso-card lt-card-curso" data-act="abrir-curso" data-id="' + esc(c.id) + '"><div class="card-top-stripe"></div>' + (c.bannerUrl ? '<div class="card-banner"><img src="' + esc(c.bannerUrl) + '" alt="Capa de ' + esc(c.nome) + '"></div>' : "") + '<div class="card-body"><div class="card-inst"><div class="card-inst-info"><div class="card-nome">' + esc(c.nome) + '</div><div class="card-banca">' + esc(c.categoria || "Curso do cofre") + '</div><div class="card-cargo">' + mods + " m\xF3dulo(s) \xB7 " + p.total + ' aula(s)</div></div></div><div class="card-stats"><div class="card-stat"><div class="card-stat-val">' + p.total + '</div><div class="card-stat-label">Aulas</div></div><div class="card-stat"><div class="card-stat-val">' + p.vistas + '</div><div class="card-stat-label">Vistas</div></div><div class="card-stat"><div class="card-stat-val">' + p.pct + '%</div><div class="card-stat-label">Progresso</div></div></div><div class="card-prog-head"><div class="card-prog-main"><span>Progresso</span><span class="card-prog-total">' + p.vistas + " / " + p.total + " (" + p.pct + '%)</span></div></div><div class="card-prog-bar"><div class="card-prog-fill" style="width:' + p.pct + '%"></div></div></div><div class="card-footer"><div class="card-last-study">' + (c.fonte === "vault" ? "Sincronizado do cofre" : "Cadastro manual") + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="set-banner" data-id="' + esc(c.id) + '">\u{1F5BC} Capa</button><div class="card-enter">Abrir \u2192</div></div></div></div>');
+            out.push('<div class="concurso-card lt-card-curso" data-act="abrir-curso" data-id="' + esc(c.id) + '"><div class="card-top-stripe"></div>' + (c.bannerUrl ? '<div class="card-banner"><img src="' + esc(c.bannerUrl) + '" alt="Capa de ' + esc(c.nome) + '"></div>' : "") + '<div class="card-body"><div class="card-inst"><div class="card-inst-info"><div class="card-nome">' + esc(c.nome) + '</div><div class="card-banca">' + esc(c.categoria || "Curso do cofre") + '</div><div class="card-cargo">' + mods + " m\xF3dulo(s) \xB7 " + p.total + ' aula(s)</div></div></div><div class="card-stats"><div class="card-stat"><div class="card-stat-val">' + p.total + '</div><div class="card-stat-label">Aulas</div></div><div class="card-stat"><div class="card-stat-val">' + p.vistas + '</div><div class="card-stat-label">Vistas</div></div><div class="card-stat"><div class="card-stat-val">' + p.pct + '%</div><div class="card-stat-label">Progresso</div></div></div><div class="card-prog-head"><div class="card-prog-main"><span>Progresso</span><span class="card-prog-total">' + p.vistas + " / " + p.total + " (" + p.pct + '%)</span></div></div><div class="card-prog-bar"><div class="card-prog-fill" style="width:' + p.pct + '%"></div></div></div><div class="card-footer"><div class="card-last-study">' + (c.fonte === "vault" ? "Sincronizado do cofre" : "Cadastro manual") + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="set-banner" data-id="' + esc(c.id) + '">\u{1F5BC} Capa</button><button class="lt-mini danger" data-act="excluir-curso" data-id="' + esc(c.id) + '">\u{1F5D1} Excluir</button><div class="card-enter">Abrir \u2192</div></div></div></div>');
           });
           out.push("</div></section>");
         });
@@ -634,6 +634,7 @@ var require_ui = __commonJS({
           else if (act === "sync" && h.onSync) h.onSync();
           else if (act === "tema" && h.onTema) h.onTema();
           else if (act === "set-banner" && h.onSetBanner) h.onSetBanner(id);
+          else if (act === "excluir-curso" && h.onExcluirCurso) h.onExcluirCurso(id);
           else if (act === "add-curso" && h.onAddCurso) h.onAddCurso();
           else if (act === "gerenciar" && h.onGerenciar) h.onGerenciar();
           else if (act === "add-mod" && h.onAddModulo) h.onAddModulo(id);
@@ -963,6 +964,8 @@ var require_style = __commonJS({
         "background:var(--bg3);color:var(--text2);padding:8px 12px;font-size:12px}",
         ".lt-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;font-weight:700}",
         ".lt-mini{padding:5px 8px;font-size:11px}",
+        ".lt-mini.danger{color:var(--red);border-color:var(--red)}",
+        ".lt-mini.danger:hover{background:rgba(245,90,90,.12)}",
         ".lt-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}",
         ".lt-stat{flex:1 1 130px;background:var(--bg3);border:1px solid var(--border);",
         "border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;border-top:3px solid var(--accent)}",
@@ -1278,6 +1281,28 @@ var FormModal = class extends Modal {
     this.contentEl.empty();
   }
 };
+var ConfirmModal = class extends Modal {
+  constructor(app, titulo, mensagem, aoConfirmar) {
+    super(app);
+    this.titulo = titulo;
+    this.mensagem = mensagem;
+    this.aoConfirmar = aoConfirmar;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: this.titulo });
+    el.createEl("p", { text: this.mensagem, cls: "lt-modal-desc" });
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Excluir", cls: "mod-warning" }).onclick = () => {
+      this.close();
+      this.aoConfirmar();
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var TemaModal = class extends Modal {
   constructor(app, atual, onEscolher) {
     super(app);
@@ -1532,6 +1557,32 @@ var TeslaView = class extends ItemView {
         const t = Themes.TEMAS.find((x) => x.id === id);
         new Notice("Tema: " + (t ? t.nome : id));
       }).open(),
+      onExcluirCurso: (cursoId) => {
+        const curso = p.data.findCurso(cursoId);
+        if (!curso) return;
+        new ConfirmModal(
+          p.app,
+          "Excluir curso",
+          "Excluir \u201C" + curso.nome + "\u201D do plugin e apagar a nota do cofre? M\xF3dulos e aulas desse curso tamb\xE9m ser\xE3o removidos.",
+          async () => {
+            let apagada = false;
+            if (curso.notaOrigem) {
+              const arquivo = p.app.vault.getAbstractFileByPath(curso.notaOrigem);
+              if (arquivo) {
+                try {
+                  await p.app.vault.delete(arquivo);
+                  apagada = true;
+                } catch (e) {
+                }
+              }
+            }
+            p.data.remover("curso", cursoId);
+            view.route = { pagina: "inicio" };
+            refresh();
+            new Notice("Curso exclu\xEDdo: " + curso.nome + (apagada ? " (nota do cofre apagada)" : ""));
+          }
+        ).open();
+      },
       onSetBanner: (cursoId, preenchido) => {
         const curso = p.data.findCurso(cursoId);
         form({
@@ -1940,8 +1991,8 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
         path: f.path,
         frontmatter: (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}
       }));
-      const r = this.data.scanVault(notas);
-      if (r.aplicadas) this.data.save();
+      this.data.scanVault(notas);
+      this.data.save();
     });
   }
   async activate() {
