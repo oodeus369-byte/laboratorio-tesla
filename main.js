@@ -563,7 +563,7 @@ var require_ui = __commonJS({
           var vistas = aulas.filter(function(a) {
             return a.vista;
           }).length;
-          out.push('<section class="lt-modulo table-card">');
+          out.push('<section class="lt-modulo table-card' + (route.focoModulo === m.id ? " foco" : "") + '" data-modulo="' + esc(m.id) + '">');
           out.push('<div class="card-header"><div><div class="card-title">' + esc(m.nome) + '</div><div class="card-sub">' + aulas.length + " aula(s) \xB7 " + vistas + ' vista(s)</div></div><button class="lt-mini" data-act="add-aula" data-id="' + esc(m.id) + '">\uFF0B Aula</button></div>');
           out.push('<div class="lt-lista">');
           aulas.forEach(function(a, j) {
@@ -989,6 +989,7 @@ var require_style = __commonJS({
         ".lt-wrap .card-last-study{font-size:11px;color:var(--text3)}",
         ".lt-wrap .card-enter{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent)}",
         ".lt-wrap .table-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}",
+        ".lt-wrap .lt-modulo.foco{border-color:var(--accent);box-shadow:0 0 0 2px rgba(124,108,255,.22)}",
         ".lt-wrap .card-header{display:flex;align-items:center;justify-content:space-between;gap:8px;",
         "padding:16px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap}",
         ".lt-wrap .card-title{font-size:14px;font-weight:700;color:var(--text)}",
@@ -1288,6 +1289,53 @@ var TemaModal = class extends Modal {
     this.contentEl.empty();
   }
 };
+var ModuloModal = class extends Modal {
+  constructor(app, curso, modulos, aoEscolher, aoCriar) {
+    super(app);
+    this.curso = curso;
+    this.modulos = modulos;
+    this.aoEscolher = aoEscolher;
+    this.aoCriar = aoCriar;
+    this.selecionado = null;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "M\xF3dulo do curso" });
+    el.createEl("p", {
+      text: "Selecione um m\xF3dulo existente ou digite o nome de um novo.",
+      cls: "lt-modal-desc"
+    });
+    const lista = el.createDiv({ cls: "lt-vis-list" });
+    if (!this.modulos.length) {
+      lista.createEl("div", { text: "Este curso ainda n\xE3o tem m\xF3dulos.", cls: "lt-modal-desc" });
+    }
+    this.modulos.forEach((m) => {
+      const linha = lista.createEl("label", { cls: "lt-vis-row" });
+      const radio = linha.createEl("input", { type: "radio", attr: { name: "lt-modulo" } });
+      radio.value = m.id;
+      radio.onchange = () => {
+        this.selecionado = m.id;
+      };
+      linha.createSpan({ text: m.nome });
+    });
+    el.createEl("label", { text: "Novo m\xF3dulo (opcional)", cls: "lt-modal-label" });
+    this.novo = el.createEl("input", { type: "text" });
+    this.novo.placeholder = "Deixe vazio para usar o m\xF3dulo selecionado";
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Aplicar", cls: "mod-cta" }).onclick = () => {
+      const nome = String(this.novo.value || "").trim();
+      const id = this.selecionado;
+      this.close();
+      if (nome) this.aoCriar(nome);
+      else if (id) this.aoEscolher(id);
+      else new Notice("Selecione um m\xF3dulo ou informe um novo.");
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var ImagePickerModal = class extends FuzzySuggestModal {
   constructor(app, cb) {
     super(app);
@@ -1512,18 +1560,26 @@ var TeslaView = class extends ItemView {
           refresh();
         }
       }),
-      onAddModulo: (cursoId) => form({
-        title: "Novo m\xF3dulo",
-        fields: [{ key: "nome", label: "Nome do m\xF3dulo", placeholder: "Ex.: M\xF3dulo I" }],
-        onSubmit: (v) => {
-          if (!v.nome) {
-            new Notice("Informe o nome do m\xF3dulo.");
-            return;
+      onAddModulo: (cursoId) => {
+        const modulos = p.data.state.modulos.filter((m) => m.cursoId === cursoId);
+        new ModuloModal(
+          p.app,
+          p.data.findCurso(cursoId),
+          modulos,
+          (moduloId) => {
+            view.route = { pagina: "curso", cursoId, focoModulo: moduloId };
+            view.rerender();
+            setTimeout(() => {
+              const alvo = view.contentEl.querySelector('[data-modulo="' + moduloId + '"]');
+              if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ block: "center" });
+            }, 80);
+          },
+          (nome) => {
+            if (!p.data.addModulo(cursoId, nome)) new Notice("Curso n\xE3o encontrado.");
+            refresh();
           }
-          if (!p.data.addModulo(cursoId, v.nome)) new Notice("Curso n\xE3o encontrado.");
-          refresh();
-        }
-      }),
+        ).open();
+      },
       onAddAula: (moduloId) => form({
         title: "Nova aula",
         desc: "Voc\xEA pode preencher os links agora ou depois em \u201C\uFF0B Material\u201D.",
