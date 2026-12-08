@@ -21,7 +21,8 @@ A **capa** de cada curso vem de `banner:` na nota de curso — pode ser `[[image
 ## Botões
 
 - **＋ Novo curso**, **＋ Módulo**, **＋ Aula**, **＋ Material / link** e **＋ Flashcard** abrem formulários nativos do Obsidian. Não usam `prompt()`.
-- **＋ Módulo** lista os módulos já existentes para seleção (sem duplicar) e também permite criar um novo.
+- **＋ Módulo** lista os valores já usados na propriedade `Módulo` do cofre (não só os módulos do curso atual) e também permite criar um novo.
+- **＋ Novo curso** oferece uma lista com os valores já usados em `Categoria de Estudos` (com campo para categoria nova) e cria a nota de curso no cofre na hora.
 - **👁 Escolher cursos:** marque quais cursos aparecem no painel; os ocultos continuam salvos, só não aparecem.
 - **Sincronizar notas:** relê o cofre e atualiza cursos/módulos/aulas.
 - **Mão dupla:** ao criar uma aula no plugin, uma nota é gerada no cofre a partir do template `Módulo - 0.md` (nunca sobrescreve nota existente). Marcar vista ou adicionar material no plugin atualiza `Feito:`, `Link da Aula:` e `pdfs:` nessa nota. A pasta das notas pode ser alterada em **Escolher cursos**.
