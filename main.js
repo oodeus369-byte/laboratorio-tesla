@@ -1042,7 +1042,7 @@ var require_style = __commonJS({
         "--lt-modal-text:var(--lt-text,#eef0f8);--lt-modal-muted:var(--lt-text3,#a9aec7)}",
         ".lt-modal-desc{font-size:12px;color:var(--lt-modal-muted,#a9aec7);margin:4px 0 12px}",
         ".lt-modal-label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;}",
-        ".lt-modal-label + input,.lt-modal-label + textarea{width:100%;box-sizing:border-box;",
+        ".lt-modal-label + input,.lt-modal-label + textarea,.lt-modal-label + select{width:100%;box-sizing:border-box;",
         "padding:8px;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);",
         "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);font-family:inherit;font-size:13px}",
         ".lt-modal-label + textarea{min-height:60px;resize:vertical}",
@@ -1221,9 +1221,24 @@ var FormModal = class extends Modal {
     this.inputs = {};
     (o.fields || []).forEach((f) => {
       el.createEl("label", { text: f.label, cls: "lt-modal-label" });
-      const input = f.type === "textarea" ? el.createEl("textarea") : el.createEl("input", { type: f.type || "text" });
-      if (f.value) input.value = f.value;
-      if (f.placeholder) input.placeholder = f.placeholder;
+      let input;
+      if (f.type === "select") {
+        input = el.createEl("select");
+        (f.options || []).forEach((op) => {
+          const valor = typeof op === "string" ? op : op.value;
+          const rotulo = typeof op === "string" ? op : op.label || op.value;
+          input.createEl("option", { value: valor, text: rotulo });
+        });
+        if (f.value) input.value = f.value;
+      } else if (f.type === "textarea") {
+        input = el.createEl("textarea");
+        if (f.value) input.value = f.value;
+        if (f.placeholder) input.placeholder = f.placeholder;
+      } else {
+        input = el.createEl("input", { type: f.type || "text" });
+        if (f.value) input.value = f.value;
+        if (f.placeholder) input.placeholder = f.placeholder;
+      }
       this.inputs[f.key] = input;
     });
     const row = el.createDiv({ cls: "lt-modal-actions" });
@@ -1294,10 +1309,11 @@ var TemaModal = class extends Modal {
   }
 };
 var ModuloModal = class extends Modal {
-  constructor(app, curso, modulos, aoEscolher, aoCriar) {
+  constructor(app, curso, modulos, opcoes, aoEscolher, aoCriar) {
     super(app);
     this.curso = curso;
     this.modulos = modulos;
+    this.opcoes = opcoes;
     this.aoEscolher = aoEscolher;
     this.aoCriar = aoCriar;
     this.selecionado = null;
@@ -1306,21 +1322,24 @@ var ModuloModal = class extends Modal {
     const el = this.contentEl;
     el.createEl("h2", { text: "M\xF3dulo do curso" });
     el.createEl("p", {
-      text: "Selecione um m\xF3dulo existente ou digite o nome de um novo.",
+      text: "Escolha um valor j\xE1 usado na propriedade M\xF3dulo, ou digite um novo.",
       cls: "lt-modal-desc"
     });
     const lista = el.createDiv({ cls: "lt-vis-list" });
-    if (!this.modulos.length) {
-      lista.createEl("div", { text: "Este curso ainda n\xE3o tem m\xF3dulos.", cls: "lt-modal-desc" });
+    if (!this.opcoes.length) {
+      lista.createEl("div", { text: "Nenhum m\xF3dulo encontrado no cofre.", cls: "lt-modal-desc" });
     }
-    this.modulos.forEach((m) => {
+    const noCurso = this.modulos.map((m) => m.nome);
+    this.opcoes.forEach((nome) => {
       const linha = lista.createEl("label", { cls: "lt-vis-row" });
       const radio = linha.createEl("input", { type: "radio", attr: { name: "lt-modulo" } });
-      radio.value = m.id;
+      radio.value = nome;
       radio.onchange = () => {
-        this.selecionado = m.id;
+        this.selecionado = nome;
       };
-      linha.createSpan({ text: m.nome });
+      linha.createSpan({
+        text: nome + (noCurso.indexOf(nome) > -1 ? "  (j\xE1 neste curso)" : "")
+      });
     });
     el.createEl("label", { text: "Novo m\xF3dulo (opcional)", cls: "lt-modal-label" });
     this.novo = el.createEl("input", { type: "text" });
@@ -1329,10 +1348,10 @@ var ModuloModal = class extends Modal {
     row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
     row.createEl("button", { text: "Aplicar", cls: "mod-cta" }).onclick = () => {
       const nome = String(this.novo.value || "").trim();
-      const id = this.selecionado;
+      const escolhido = this.selecionado;
       this.close();
       if (nome) this.aoCriar(nome);
-      else if (id) this.aoEscolher(id);
+      else if (escolhido) this.aoEscolher(escolhido);
       else new Notice("Selecione um m\xF3dulo ou informe um novo.");
     };
   }
@@ -1545,21 +1564,35 @@ var TeslaView = class extends ItemView {
       },
       onAddCurso: () => form({
         title: "Novo curso",
-        desc: "O curso aparecer\xE1 na entrada do Laborat\xF3rio de Tesla.",
+        desc: "O curso aparecer\xE1 na entrada e uma nota de curso ser\xE1 criada no cofre.",
         fields: [
           { key: "nome", label: "Nome do curso", placeholder: "Ex.: Matem\xE1tica do zero" },
-          { key: "categoria", label: "Categoria de Estudos (opcional)", placeholder: "Ex.: Cursos para Concurso P\xFAblico" },
+          {
+            key: "categoria",
+            label: "Categoria de Estudos",
+            type: "select",
+            options: [""].concat(p._catalogo("Categoria de Estudos"))
+          },
+          { key: "categoriaOutra", label: "Outra categoria (digite para criar)" },
           { key: "descricao", label: "Descri\xE7\xE3o (opcional)" }
         ],
-        onSubmit: (v) => {
+        onSubmit: async (v) => {
           if (!v.nome) {
             new Notice("Informe o nome do curso.");
             return;
           }
+          const categoria = v.categoriaOutra || v.categoria || "";
           const c = p.data.addCurso(v.nome, v.descricao);
-          if (v.categoria && c) {
-            c.categoria = v.categoria;
+          if (!c) return;
+          if (categoria) {
+            c.categoria = categoria;
             p.data.save();
+          }
+          try {
+            const caminho = await p._garantirNotaCurso(c);
+            new Notice("Curso e nota criados: " + (caminho.path || caminho));
+          } catch (e) {
+            new Notice("Curso criado; a nota n\xE3o p\xF4de ser gerada: " + e.message);
           }
           refresh();
         }
@@ -1570,11 +1603,16 @@ var TeslaView = class extends ItemView {
           p.app,
           p.data.findCurso(cursoId),
           modulos,
-          (moduloId) => {
-            view.route = { pagina: "curso", cursoId, focoModulo: moduloId };
+          p._catalogo("M\xF3dulo"),
+          (nome) => {
+            let modulo = p.data.state.modulos.find((m) => m.cursoId === cursoId && m.nome === nome);
+            if (modulo) p.data.save();
+            else modulo = p.data.addModulo(cursoId, nome);
+            if (!modulo) return;
+            view.route = { pagina: "curso", cursoId, focoModulo: modulo.id };
             view.rerender();
             setTimeout(() => {
-              const alvo = view.contentEl.querySelector('[data-modulo="' + moduloId + '"]');
+              const alvo = view.contentEl.querySelector('[data-modulo="' + modulo.id + '"]');
               if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ block: "center" });
             }, 80);
           },
@@ -1740,6 +1778,30 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
     texto = Note.atualizarFrontmatter(texto, { "banner": c.banner || "" });
     await this.app.vault.modify(arquivo, texto);
     return true;
+  }
+  /* Valores já usados em uma propriedade do cofre (opções reais de select). */
+  _catalogo(chave) {
+    const normalizar = chave === "Categoria de Estudos" ? core.normCategoria : core.normName;
+    const vistos = /* @__PURE__ */ new Set();
+    this.app.vault.getMarkdownFiles().forEach((f) => {
+      const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+      const bruto = fm[chave] || fm[chave.toLowerCase()];
+      const lista = Array.isArray(bruto) ? bruto : [bruto];
+      lista.forEach((v) => {
+        const nome = normalizar(v);
+        if (nome && !/^\[\[.*\]\]$/.test(nome)) vistos.add(nome);
+      });
+    });
+    if (chave === "M\xF3dulo") {
+      this.data.state.modulos.forEach((m) => {
+        if (m.nome) vistos.add(m.nome);
+      });
+    } else {
+      this.data.state.cursos.forEach((c) => {
+        if (c.categoria) vistos.add(c.categoria);
+      });
+    }
+    return Array.from(vistos).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }
   async _templateCurso() {
     const caminho = "Templates/Cursos-Templates/Cursos/Novo Curso.md";
