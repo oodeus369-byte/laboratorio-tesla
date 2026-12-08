@@ -358,7 +358,11 @@ var require_core = __commonJS({
       LabData.prototype.setBanner = function(cursoId, valor) {
         var c = this.findCurso(cursoId);
         if (!c) return null;
-        c.banner = String(valor || "").trim() || null;
+        var bruto = String(valor || "").trim();
+        if (bruto && !/^https?:\/\//i.test(bruto) && !/^\[\[.*\]\]$/.test(bruto)) {
+          bruto = "[[" + bruto.replace(/\.md$/i, "") + "]]";
+        }
+        c.banner = bruto || null;
         c.bannerUrl = c.banner && typeof this.host.resolveBanner === "function" ? this.host.resolveBanner(c.banner) || "" : "";
         this.save();
         return c;
@@ -1730,13 +1734,64 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
   }
   async _atualizarBannerNotaCurso(cursoId) {
     const c = this.data.findCurso(cursoId);
-    if (!c || !c.notaOrigem) return false;
-    const arquivo = this.app.vault.getAbstractFileByPath(c.notaOrigem);
-    if (!arquivo) return false;
+    if (!c) return false;
+    const arquivo = await this._garantirNotaCurso(c);
     let texto = await this.app.vault.read(arquivo);
     texto = Note.atualizarFrontmatter(texto, { "banner": c.banner || "" });
     await this.app.vault.modify(arquivo, texto);
     return true;
+  }
+  async _templateCurso() {
+    const caminho = "Templates/Cursos-Templates/Cursos/Novo Curso.md";
+    const arquivo = this.app.vault.getAbstractFileByPath(caminho);
+    if (arquivo) {
+      try {
+        return await this.app.vault.read(arquivo);
+      } catch (e) {
+      }
+    }
+    return [
+      "---",
+      "tipo: curso",
+      "Categoria de Estudos:",
+      "tags:",
+      "  - CursosEstudos",
+      "Excluso:",
+      "banner:",
+      "---",
+      "",
+      "# {{TITULO}}",
+      ""
+    ].join("\n");
+  }
+  async _garantirNotaCurso(curso) {
+    let arquivo = curso.notaOrigem ? this.app.vault.getAbstractFileByPath(curso.notaOrigem) : null;
+    if (!arquivo) {
+      arquivo = this.app.vault.getMarkdownFiles().find((f) => f.basename === curso.nome);
+      if (arquivo) {
+        curso.notaOrigem = arquivo.path;
+        this.data.save();
+      }
+    }
+    if (!arquivo) {
+      let texto = Note.atualizarFrontmatter(await this._templateCurso(), {
+        "banner": curso.banner || "",
+        "Categoria de Estudos": curso.categoria || ""
+      });
+      texto = texto.replace(/^Excluso:.*$/m, "Excluso:");
+      texto = texto.replace("{{TITULO}}", curso.nome);
+      const pasta = (this.data.state.config.pastasCursos || [])[0] || "Brain/Estudos/Cursos/Note Cursos";
+      await this._garantirPasta(pasta);
+      const destino = Note.caminhoUnico(
+        pasta,
+        Note.nomeArquivo(curso.nome),
+        (p) => !!this.app.vault.getAbstractFileByPath(p)
+      );
+      arquivo = await this.app.vault.create(destino, texto);
+      curso.notaOrigem = destino;
+      this.data.save();
+    }
+    return arquivo;
   }
   async _templateNota() {
     const caminho = "Templates/Cursos-Templates/Tarefas Cursos/M\xF3dulo - 0.md";
