@@ -193,6 +193,18 @@ var require_core = __commonJS({
           if (cat) categoriaPorCurso[noteTitle(path)] = cat;
           var banner = String(fm["banner"] || fm["Banner"] || "").trim();
           var tituloCurso = noteTitle(path);
+          var cursoDaNota = self.ensureCurso(tituloCurso, "vault");
+          if (cursoDaNota) {
+            cursoDaNota.notaOrigem = path;
+            cursoDaNota.fonte = "vault";
+            if (cat) cursoDaNota.categoria = cat;
+            if (banner) {
+              cursoDaNota.banner = banner;
+              if (typeof self.host.resolveBanner === "function") {
+                cursoDaNota.bannerUrl = self.host.resolveBanner(banner) || "";
+              }
+            }
+          }
           self.cursosPorTitulo = self.cursosPorTitulo || {};
           self.cursosPorTitulo[tituloCurso] = {
             banner: banner || null,
