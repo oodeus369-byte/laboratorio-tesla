@@ -1309,6 +1309,9 @@ var require_style = __commonJS({
         ".lt-fc-editor img,.lt-card-frente img,.lt-card-verso img{max-width:100%;height:auto;",
         "display:block;margin:6px 0;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52)}",
         ".lt-fc-inputrow{display:flex;gap:6px;margin:4px 0 8px}",
+        ".lt-file-input{max-width:100%;font-size:11px;margin-top:8px;color:var(--lt-modal-text,#eef0f8)}",
+        ".lt-externa-preview{max-width:100%;max-height:140px;display:block;margin-top:8px;",
+        "border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);object-fit:contain}",
         ".lt-fc-inputrow input{flex:1 1 auto;padding:6px;border-radius:6px;",
         "border:1px solid var(--lt-modal-line,#343a52);background:var(--lt-modal-bg,#12141c);",
         "color:var(--lt-modal-text,#eef0f8)}",
@@ -1592,6 +1595,55 @@ var FormModal = class extends Modal {
     this.contentEl.empty();
   }
 };
+var ImagemExternaModal = class extends Modal {
+  constructor(app, aoEscolher) {
+    super(app);
+    this.aoEscolher = aoEscolher;
+    this.valor = "";
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "Imagem externa" });
+    el.createEl("p", {
+      text: "Cole uma URL de imagem ou escolha um arquivo do dispositivo (celular ou computador).",
+      cls: "lt-modal-desc"
+    });
+    el.createEl("label", { text: "URL da imagem", cls: "lt-modal-label" });
+    this.url = el.createEl("input", { type: "text" });
+    this.url.placeholder = "https://.../imagem.png";
+    this.arquivo = el.createEl("input", { type: "file", attr: { accept: "image/*" }, cls: "lt-file-input" });
+    const botaoArquivo = el.createEl("button", { text: "\u{1F4C1} Escolher arquivo do dispositivo" });
+    botaoArquivo.onclick = () => this.arquivo.click();
+    this.preview = el.createEl("img", { cls: "lt-externa-preview", attr: { alt: "" } });
+    this.preview.style.display = "none";
+    this.arquivo.onchange = () => {
+      const f = this.arquivo.files && this.arquivo.files[0];
+      if (!f) return;
+      const leitor = new FileReader();
+      leitor.onload = () => {
+        this.valor = String(leitor.result);
+        this.preview.src = this.valor;
+        this.preview.style.display = "block";
+        this.url.value = "";
+      };
+      leitor.readAsDataURL(f);
+    };
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Usar imagem", cls: "mod-cta" }).onclick = () => {
+      const valor = this.valor || String(this.url.value || "").trim();
+      if (!valor) {
+        new Notice("Informe uma URL ou escolha um arquivo.");
+        return;
+      }
+      this.close();
+      if (this.aoEscolher) this.aoEscolher(valor);
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var FlashcardModal = class extends Modal {
   constructor(app, opts) {
     super(app);
@@ -1651,6 +1703,21 @@ var FlashcardModal = class extends Modal {
         document.execCommand("insertImage", false, url);
       }).open();
     };
+    const externaBtn = bar.createEl("button", { text: "EXTERNA" });
+    externaBtn.onmousedown = (ev) => ev.preventDefault();
+    externaBtn.onclick = () => {
+      new ImagemExternaModal(this.app, async (valor2) => {
+        let url = valor2;
+        if (this.opts.importarImagem) {
+          try {
+            url = await this.opts.importarImagem(valor2) || valor2;
+          } catch (e) {
+          }
+        }
+        editor.focus();
+        document.execCommand("insertImage", false, url);
+      }).open();
+    };
     editor.addEventListener("paste", (ev) => {
       const itens = ev.clipboardData && ev.clipboardData.items || [];
       for (const item of itens) {
@@ -1682,7 +1749,7 @@ var FlashcardModal = class extends Modal {
     const el = this.contentEl;
     el.createEl("h2", { text: this.card ? "Editar flashcard" : "Novo Flashcard" });
     el.createEl("p", {
-      text: "Dica: use IMAGEM para escolher uma foto do cofre ou cole uma imagem com Ctrl+V.",
+      text: "Dica: IMAGEM pega do cofre, EXTERNA usa URL/arquivo do dispositivo; voc\xEA tamb\xE9m pode colar com Ctrl+V.",
       cls: "lt-modal-desc"
     });
     el.createEl("label", { text: "TIPO", cls: "lt-modal-label" });
@@ -2042,12 +2109,21 @@ var TeslaView = class extends ItemView {
             value: preenchido || curso && curso.banner || "",
             placeholder: "[[Pasted image 20260823014457.png]]"
           }],
-          extra: [{
-            label: "Buscar imagem no vault",
-            onClick: () => new ImagePickerModal(p.app, (caminho) => {
-              view.handlers().onSetBanner(cursoId, "[[" + caminho + "]]");
-            }).open()
-          }],
+          extra: [
+            {
+              label: "Buscar imagem no vault",
+              onClick: () => new ImagePickerModal(p.app, (caminho) => {
+                view.handlers().onSetBanner(cursoId, "[[" + caminho + "]]");
+              }).open()
+            },
+            {
+              label: "Imagem externa",
+              onClick: () => new ImagemExternaModal(p.app, async (valor) => {
+                const url = await p._importarImagem(valor);
+                view.handlers().onSetBanner(cursoId, url);
+              }).open()
+            }
+          ],
           onSubmit: async (v) => {
             const c = p.data.setBanner(cursoId, v.banner);
             if (!c) {
@@ -2285,6 +2361,7 @@ var TeslaView = class extends ItemView {
         new Notice("Cron\xF4metro iniciado. Clique de novo na mesma aula para parar.");
       },
       onAddCard: (aulaId) => new FlashcardModal(p.app, {
+        importarImagem: (v) => p._importarImagem(v),
         onSubmit: (d) => {
           p.data.addFlashcard(aulaId, d.frente, d.verso, d);
           refresh();
@@ -2296,6 +2373,7 @@ var TeslaView = class extends ItemView {
         if (!cartao) return;
         new FlashcardModal(p.app, {
           card: cartao,
+          importarImagem: (v) => p._importarImagem(v),
           onSubmit: (d) => {
             p.data.atualizarFlashcard(id, d);
             refresh();
@@ -2345,6 +2423,37 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       const lista = JSON.parse(texto);
       if (Array.isArray(lista)) this.data.state.config.cursosExcluidos = lista;
     } catch (e) {
+    }
+  }
+  /* URL externa é usada direto; arquivo local vai para Mídias/Imagens. */
+  async _importarImagem(valor) {
+    const s = String(valor || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s;
+    const m = s.match(/^data:image\/([a-z0-9+.-]+);base64,(.*)$/i);
+    if (!m) return s;
+    let bin;
+    try {
+      bin = atob(m[2]);
+    } catch (e) {
+      return "";
+    }
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const ext = m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase();
+    const pasta = "M\xEDdias/Imagens";
+    await this._garantirPasta(pasta);
+    const nome = "Externa " + Date.now() + "." + ext;
+    const caminho = Note.caminhoUnico(
+      pasta,
+      nome,
+      (p) => !!this.app.vault.getAbstractFileByPath(p)
+    );
+    const arquivo = await this.app.vault.createBinary(caminho, bytes.buffer);
+    try {
+      return this.app.vault.adapter.getResourcePath(arquivo.path);
+    } catch (e) {
+      return caminho;
     }
   }
   /* Abre links do cofre, inclusive wikilinks com #search= do PDF++ . */
