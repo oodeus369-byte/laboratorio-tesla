@@ -596,6 +596,19 @@ var require_core = __commonJS({
         this.save();
         return c;
       };
+      LabData.prototype.flashcardsDaAula = function(aulaId) {
+        return this.state.flashcards.filter(function(c) {
+          return c.aulaId === aulaId;
+        });
+      };
+      LabData.prototype.removerFlashcard = function(id) {
+        var antes = this.state.flashcards.length;
+        this.state.flashcards = this.state.flashcards.filter(function(c) {
+          return c.id !== id;
+        });
+        this.save();
+        return this.state.flashcards.length < antes;
+      };
       LabData.prototype.revisarFlashcard = function(id, acerto) {
         var c = this.state.flashcards.find(function(x) {
           return x.id === id;
@@ -782,6 +795,15 @@ var require_ui = __commonJS({
         if (!tem) out.push('<div class="lt-empty-small">Esta aula ainda n\xE3o tem materiais. Sincronize as notas ou cadastre um link.</div>');
         out.push("</div></section>");
         out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u2705 Seu acompanhamento</div></div><div class="lt-controle"><label class="lt-check"><input type="checkbox" data-act="vista" data-id="' + esc(a.id) + '"' + (a.vista ? " checked" : "") + '> Vista</label><label class="lt-campo">Nota (0\u201310) <input class="lt-nota" type="number" min="0" max="10" step="0.1" data-act="nota" data-id="' + esc(a.id) + '" value="' + (a.nota == null ? "" : esc(a.nota)) + '"></label><button class="lt-btn" data-act="tempo" data-id="' + esc(a.id) + '">\u23F1 ' + fmtTempo(a.tempoAssistido) + '</button><button class="lt-btn" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Flashcard</button></div><div class="lt-aula-meta">' + (a.dataUltima ? "\xDAltima: " + esc(a.dataUltima) + " \xB7 " : "") + (a.dataConclusao ? "Conclu\xEDda: " + esc(a.dataConclusao) + " \xB7 " : "") + "Tempo assistido: " + fmtTempo(a.tempoAssistido) + "</div></section>");
+        var cards = data.flashcardsDaAula(a.id);
+        out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F3B4} Flashcards (' + cards.length + ')</div><button class="lt-mini" data-act="card" data-id="' + esc(a.id) + '">\uFF0B Novo</button></div>');
+        if (!cards.length) {
+          out.push('<div class="lt-empty-small">Nenhum flashcard nesta aula. Use \uFF0B Flashcard para criar um.</div>');
+        }
+        cards.forEach(function(c) {
+          out.push('<div class="lt-card-item"><div class="lt-card-frente">' + esc(c.frente) + '</div><div class="lt-card-verso">' + esc(c.verso) + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="card-ok" data-id="' + esc(c.id) + '">\u2713 Acertei</button><button class="lt-mini" data-act="card-err" data-id="' + esc(c.id) + '">\u2717 Errei</button><button class="lt-mini danger" data-act="card-del" data-id="' + esc(c.id) + '" title="Excluir flashcard">\u2715</button></div><div class="lt-tag">n\xEDvel ' + (c.nivel || 0) + " \xB7 pr\xF3xima " + esc(c.proximaRevisao || "\u2014") + "</div></div>");
+        });
+        out.push("</section>");
         out.push("</div>");
         bind(root, h, "aula");
         root.innerHTML = out.join("");
@@ -829,6 +851,7 @@ var require_ui = __commonJS({
             if (a2 && a2.pdfs) h.onPdf(a2.pdfs[Number(el.getAttribute("data-indice")) || 0]);
           } else if (act === "tempo" && h.onTempo) h.onTempo(id);
           else if (act === "card" && h.onAddCard) h.onAddCard(id);
+          else if (act === "card-del" && h.onRemoverCard) h.onRemoverCard(id);
           else if (act === "card-ok" && h.onReview) h.onReview(id, true);
           else if (act === "card-err" && h.onReview) h.onReview(id, false);
         };
@@ -1208,6 +1231,11 @@ var require_style = __commonJS({
         ".lt-material-row{display:flex;gap:6px;align-items:stretch}",
         ".lt-material-row .materials-access-btn{flex:1 1 auto;min-width:0}",
         ".lt-material-row .lt-mini.danger{flex:none;padding:6px 10px}",
+        ".lt-card-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;",
+        "background:var(--bg3);display:flex;flex-direction:column;gap:6px}",
+        ".lt-card-frente{font-weight:700;font-size:13px;color:var(--text);overflow-wrap:anywhere}",
+        ".lt-card-verso{font-size:12px;color:var(--text3);overflow-wrap:anywhere}",
+        ".lt-card-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}",
         ".lt-wrap .materials-access-btn{display:flex;align-items:center;gap:8px;min-height:34px;padding:8px 12px;",
         "border:1px solid var(--border2);border-radius:8px;background:var(--bg3);color:var(--text2);",
         "font-size:12px;font-weight:800;cursor:pointer;width:100%;text-align:left;font-family:inherit}",
@@ -2103,11 +2131,18 @@ var TeslaView = class extends ItemView {
           }
           p.data.addFlashcard(aulaId, v.frente, v.verso);
           refresh();
+          new Notice("Flashcard criado nesta aula.");
         }
       }),
       onReview: (id, acerto) => {
         p.data.revisarFlashcard(id, acerto);
         refresh();
+        new Notice(acerto ? "Acerto registrado \u2014 n\xEDvel aumentou." : "Erro registrado \u2014 voltou ao n\xEDvel 0.");
+      },
+      onRemoverCard: (id) => {
+        p.data.removerFlashcard(id);
+        refresh();
+        new Notice("Flashcard exclu\xEDdo.");
       }
     };
   }
