@@ -16,7 +16,7 @@ As categorias vêm de `Categoria de Estudos:` nas notas de curso **e de aula** �
 
 Botão **🎨 Tema** no painel: 12 temas, com preferência por escuros. Escuros: Bobina de Tesla (padrão), Painel de Instrumentos, Âmbar Noturno, Minimal Lab, Osciloscópio, Cobre e Ardósia, Violeta Profunda, Caderno de Campo, Tesla AC/DC e Grafite Azul. Claros (no fim da lista): Caderno de Laboratório e Laboratório Ártico. A escolha fica salva no `data.json` e vale também para os formulários.
 
-Materiais da aula: o botão **✕** ao lado de cada um apenas **esconde o atalho** na interface — não apaga nada da nota do cofre. O material oculto continua oculto após sincronizar.
+Materiais da aula: cada um pode ter um **título próprio** (o da videoaula vem preenchido por padrão) e mostra esse nome no botão. O botão **✎** edita título e link depois de adicionado; o **✕** apenas **esconde o atalho** na interface — não apaga nada da nota do cofre. O material oculto continua oculto após sincronizar.
 
 Links de PDF no formato `[[arquivo.pdf#search=texto|alias]]` abrem com o sublink, usando o PDF++ do Obsidian.
 
