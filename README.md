@@ -21,7 +21,8 @@ A **capa** de cada curso vem de `banner:` na nota de curso — pode ser `[[image
 ## Botões
 
 - **＋ Novo curso**, **＋ Módulo**, **＋ Aula**, **＋ Material / link** e **＋ Flashcard** abrem formulários nativos do Obsidian. Não usam `prompt()`.
-- **🗑 Excluir** (ao lado de **🖼 Capa**) remove o curso do plugin, seus módulos/aulas e a nota do cofre, após confirmação. O curso também sai da lista de **Escolher cursos**.
+- **🗑 Excluir** (ao lado de **🖼 Capa**) remove o curso do plugin, seus módulos/aulas e a nota do cofre, após confirmação. A exclusão é permanente: o nome entra numa lista de cursos ignorados e o curso não volta no sync, mesmo que alguma nota ainda o cite. O curso também sai de **Escolher cursos**.
+- Trocar `Módulo:` numa nota de aula move a aula para o novo módulo no sync — sem duplicata; módulos automáticos vazios e aulas sem nota são removidos.
 - **＋ Módulo** lista os valores já usados na propriedade `Módulo` do cofre (não só os módulos do curso atual) e também permite criar um novo.
 - **＋ Novo curso** oferece uma lista com os valores já usados em `Categoria de Estudos` (com campo para categoria nova) e cria a nota de curso no cofre na hora.
 - **👁 Escolher cursos:** marque quais cursos aparecem no painel; os ocultos continuam salvos, só não aparecem.
