@@ -1137,6 +1137,10 @@ var require_style = __commonJS({
         ".lt-tema-info .lt-modal-desc{margin:3px 0 0}",
         ".lt-tema-swatches{display:flex;gap:3px}",
         ".lt-tema-swatch{display:block;width:14px;height:24px;border-radius:4px;border:1px solid rgba(255,255,255,.15)}",
+        ".suggestion-item.lt-image-suggestion,.lt-image-suggestion{display:flex;gap:10px;align-items:center}",
+        ".lt-image-thumb{width:38px;height:38px;object-fit:cover;border-radius:6px;",
+        "border:1px solid var(--lt-modal-line,#343a52);background:var(--lt-modal-bg,#12141c);flex:none}",
+        ".lt-image-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}",
         Themes2.themeCss()
       ].join("\n");
       global.LabTeslaStyle = CSS2;
@@ -1471,6 +1475,18 @@ var ImagePickerModal = class extends FuzzySuggestModal {
   }
   getItemText(item) {
     return item.path;
+  }
+  renderSuggestion(match, el) {
+    const arquivo = match && match.item ? match.item : match;
+    const caminho = arquivo && arquivo.path || String(arquivo || "");
+    el.addClass("lt-image-suggestion");
+    const thumb = el.createEl("img", { cls: "lt-image-thumb" });
+    try {
+      thumb.src = this.app.vault.adapter.getResourcePath(caminho);
+    } catch (e) {
+      thumb.src = "";
+    }
+    el.createEl("span", { text: caminho, cls: "lt-image-path" });
   }
   onChooseItem(item) {
     if (this.cb) this.cb(item.path);
