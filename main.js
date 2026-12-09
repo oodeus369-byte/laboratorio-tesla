@@ -63,6 +63,7 @@ var require_core = __commonJS({
               "Concursos"
             ],
             pastaNotas: "Brain/Estudos/Tarefas - Cursos/Note Tarefas - Cursos",
+            cursosExcluidos: Array.isArray(s.config && s.config.cursosExcluidos) ? s.config.cursosExcluidos : [],
             tema: "bobina",
             ultimaSync: null
           }, s.config || {})
@@ -99,6 +100,13 @@ var require_core = __commonJS({
           nome = nome.split("/").pop().replace(/\.md$/i, "").trim();
         }
         if (!nome) return null;
+        var excluidos = this.state.config.cursosExcluidos || [];
+        if (origem !== "manual" && excluidos.indexOf(nome) > -1) return null;
+        if (origem === "manual" && excluidos.indexOf(nome) > -1) {
+          this.state.config.cursosExcluidos = excluidos.filter(function(x) {
+            return x !== nome;
+          });
+        }
         var c = this.state.cursos.find(function(x) {
           return x.nome === nome;
         });
@@ -184,6 +192,7 @@ var require_core = __commonJS({
         var self = this;
         var list = Array.isArray(notes) ? notes : [];
         var aplicadas = 0;
+        var vistasPorNota = {};
         var categoriaPorCurso = {};
         list.forEach(function(note) {
           var path = note && (note.path || note.file);
@@ -224,6 +233,7 @@ var require_core = __commonJS({
           var nomeCurso = asList(fm["Cursos"] || fm["cursos"])[0];
           if (!nomeCurso) nomeCurso = "Cursos sem nome";
           var curso = self.ensureCurso(nomeCurso, "vault");
+          if (!curso) return;
           var categoria = categoriaPorCurso[nomeCurso] || normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
           if (categoria) curso.categoria = categoria;
           var infoCurso = self.cursosPorTitulo && self.cursosPorTitulo[nomeCurso];
@@ -239,7 +249,21 @@ var require_core = __commonJS({
             normName(fm["M\xF3dulo"] || fm["modulo"]) || "M\xF3dulo sem nome",
             "vault"
           );
-          var aula = self.ensureAula(modulo.id, titulo, "vault", path);
+          var aula = self.state.aulas.find(function(a) {
+            return a.notaOrigem === path;
+          });
+          if (!aula) {
+            aula = self.state.aulas.find(function(a) {
+              return a.moduloId === modulo.id && a.nome === titulo;
+            });
+          }
+          if (aula) {
+            aula.moduloId = modulo.id;
+            aula.nome = titulo;
+          } else {
+            aula = self.ensureAula(modulo.id, titulo, "vault", path);
+          }
+          vistasPorNota[path] = true;
           var link = normName(fm["Link da Aula"] || fm["link da aula"]);
           if (link) aula.linkVideo = /^https?:\/\//i.test(link) ? link : "";
           aula.vista = fm["Feito"] === true || fm["feito"] === true;
@@ -249,6 +273,24 @@ var require_core = __commonJS({
           aula.sincronizadoEm = self._today();
           aplicadas++;
         });
+        var antigas = this.state.aulas.filter(function(a) {
+          return a.fonte === "vault" && a.notaOrigem && !vistasPorNota[a.notaOrigem];
+        });
+        if (antigas.length) {
+          this.state.aulas = this.state.aulas.filter(function(a) {
+            return antigas.indexOf(a) === -1;
+          });
+        }
+        var vazios = this.state.modulos.filter(function(m) {
+          return m.fonte === "vault" && !self.state.aulas.some(function(a) {
+            return a.moduloId === m.id;
+          });
+        });
+        if (vazios.length) {
+          this.state.modulos = this.state.modulos.filter(function(m) {
+            return vazios.indexOf(m) === -1;
+          });
+        }
         this.state.config.ultimaSync = this._today();
         return { notas: list.length, aplicadas };
       };
@@ -275,10 +317,19 @@ var require_core = __commonJS({
         var k = tipo === "curso" ? "cursos" : tipo === "modulo" ? "modulos" : tipo === "aula" ? "aulas" : null;
         if (!k) return false;
         var antes = this.state[k].length;
+        var excluido = tipo === "curso" ? this.state.cursos.find(function(c) {
+          return c.id === id;
+        }) : null;
         this.state[k] = this.state[k].filter(function(x) {
           return x.id !== id;
         });
         if (tipo === "curso") {
+          if (excluido && excluido.nome) {
+            this.state.config.cursosExcluidos = this.state.config.cursosExcluidos || [];
+            if (this.state.config.cursosExcluidos.indexOf(excluido.nome) === -1) {
+              this.state.config.cursosExcluidos.push(excluido.nome);
+            }
+          }
           var mods = this.state.modulos.filter(function(m) {
             return m.cursoId === id;
           }).map(function(m) {
