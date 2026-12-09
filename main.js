@@ -1309,6 +1309,13 @@ var require_style = __commonJS({
         ".lt-fc-editor img,.lt-card-frente img,.lt-card-verso img{max-width:100%;height:auto;",
         "display:block;margin:6px 0;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52)}",
         ".lt-fc-inputrow{display:flex;gap:6px;margin:4px 0 8px}",
+        ".lt-origem-opcoes{display:flex;flex-direction:column;gap:8px;margin:10px 0}",
+        ".lt-origem-btn{display:flex;flex-direction:column;gap:4px;align-items:flex-start;",
+        "padding:12px;border-radius:10px;border:1px solid var(--lt-modal-line,#343a52);",
+        "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);",
+        "cursor:pointer;text-align:left;font-family:inherit;font-size:13px}",
+        ".lt-origem-btn:hover{border-color:var(--lt-accent,#8b6cff)}",
+        ".lt-origem-titulo{font-weight:700;font-size:14px}",
         ".lt-file-input{max-width:100%;font-size:11px;margin-top:8px;color:var(--lt-modal-text,#eef0f8)}",
         ".lt-externa-preview{max-width:100%;max-height:140px;display:block;margin-top:8px;",
         "border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);object-fit:contain}",
@@ -1595,6 +1602,41 @@ var FormModal = class extends Modal {
     this.contentEl.empty();
   }
 };
+var OrigemImagemModal = class extends Modal {
+  constructor(app, aoInterna, aoExterna) {
+    super(app);
+    this.aoInterna = aoInterna;
+    this.aoExterna = aoExterna;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "Origem da imagem" });
+    el.createEl("p", {
+      text: "Escolha de onde vem a imagem.",
+      cls: "lt-modal-desc"
+    });
+    const opcoes = el.createDiv({ cls: "lt-origem-opcoes" });
+    const interna = opcoes.createEl("button", { cls: "lt-origem-btn" });
+    interna.createEl("span", { text: "\u{1F3E6} Interna", cls: "lt-origem-titulo" });
+    interna.createEl("span", { text: "imagens do vault", cls: "lt-modal-desc" });
+    interna.onclick = () => {
+      this.close();
+      this.aoInterna();
+    };
+    const externa = opcoes.createEl("button", { cls: "lt-origem-btn" });
+    externa.createEl("span", { text: "\u{1F310} Externa", cls: "lt-origem-titulo" });
+    externa.createEl("span", { text: "URL ou arquivo do dispositivo", cls: "lt-modal-desc" });
+    externa.onclick = () => {
+      this.close();
+      this.aoExterna();
+    };
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var ImagemExternaModal = class extends Modal {
   constructor(app, aoEscolher) {
     super(app);
@@ -1693,7 +1735,7 @@ var FlashcardModal = class extends Modal {
     const imagemBtn = bar.createEl("button", { text: "IMAGEM" });
     imagemBtn.onmousedown = (ev) => ev.preventDefault();
     imagemBtn.onclick = () => {
-      new ImagePickerModal(this.app, (caminho) => {
+      const interna = () => new ImagePickerModal(this.app, (caminho) => {
         let url = caminho;
         try {
           url = this.app.vault.adapter.getResourcePath(caminho);
@@ -1702,11 +1744,7 @@ var FlashcardModal = class extends Modal {
         editor.focus();
         document.execCommand("insertImage", false, url);
       }).open();
-    };
-    const externaBtn = bar.createEl("button", { text: "EXTERNA" });
-    externaBtn.onmousedown = (ev) => ev.preventDefault();
-    externaBtn.onclick = () => {
-      new ImagemExternaModal(this.app, async (valor2) => {
+      const externa = () => new ImagemExternaModal(this.app, async (valor2) => {
         let url = valor2;
         if (this.opts.importarImagem) {
           try {
@@ -1717,6 +1755,7 @@ var FlashcardModal = class extends Modal {
         editor.focus();
         document.execCommand("insertImage", false, url);
       }).open();
+      new OrigemImagemModal(this.app, interna, externa).open();
     };
     editor.addEventListener("paste", (ev) => {
       const itens = ev.clipboardData && ev.clipboardData.items || [];
@@ -1749,7 +1788,7 @@ var FlashcardModal = class extends Modal {
     const el = this.contentEl;
     el.createEl("h2", { text: this.card ? "Editar flashcard" : "Novo Flashcard" });
     el.createEl("p", {
-      text: "Dica: IMAGEM pega do cofre, EXTERNA usa URL/arquivo do dispositivo; voc\xEA tamb\xE9m pode colar com Ctrl+V.",
+      text: "Dica: IMAGEM abre as op\xE7\xF5es interna (cofre) ou externa (URL/arquivo); voc\xEA tamb\xE9m pode colar com Ctrl+V.",
       cls: "lt-modal-desc"
     });
     el.createEl("label", { text: "TIPO", cls: "lt-modal-label" });
@@ -2109,21 +2148,19 @@ var TeslaView = class extends ItemView {
             value: preenchido || curso && curso.banner || "",
             placeholder: "[[Pasted image 20260823014457.png]]"
           }],
-          extra: [
-            {
-              label: "Buscar imagem no vault",
-              onClick: () => new ImagePickerModal(p.app, (caminho) => {
+          extra: [{
+            label: "\u{1F5BC} Escolher imagem",
+            onClick: () => new OrigemImagemModal(
+              p.app,
+              () => new ImagePickerModal(p.app, (caminho) => {
                 view.handlers().onSetBanner(cursoId, "[[" + caminho + "]]");
-              }).open()
-            },
-            {
-              label: "Imagem externa",
-              onClick: () => new ImagemExternaModal(p.app, async (valor) => {
+              }).open(),
+              () => new ImagemExternaModal(p.app, async (valor) => {
                 const url = await p._importarImagem(valor);
                 view.handlers().onSetBanner(cursoId, url);
               }).open()
-            }
-          ],
+            ).open()
+          }],
           onSubmit: async (v) => {
             const c = p.data.setBanner(cursoId, v.banner);
             if (!c) {
