@@ -1346,6 +1346,11 @@ var require_style = __commonJS({
         ".lt-controle,.lt-card-actions{flex-wrap:wrap;min-width:0}",
         ".lt-top .lt-btn{min-width:30px}",
         ".lt-mini{min-width:26px}",
+        ".lt-origem-btn{white-space:normal;overflow:visible;text-overflow:clip;height:auto;",
+        "min-height:54px;padding:10px 12px;flex:none;gap:3px}",
+        ".lt-origem-titulo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}",
+        ".lt-origem-btn .lt-modal-desc{white-space:normal;overflow:visible;",
+        "text-overflow:clip;line-height:1.3}",
         Themes2.themeCss()
       ].join("\n");
       global.LabTeslaStyle = CSS2;
