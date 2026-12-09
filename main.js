@@ -1316,6 +1316,7 @@ var require_style = __commonJS({
         "cursor:pointer;text-align:left;font-family:inherit;font-size:13px}",
         ".lt-origem-btn:hover{border-color:var(--lt-accent,#8b6cff)}",
         ".lt-origem-titulo{font-weight:700;font-size:14px}",
+        ".lt-origem-btn .lt-modal-desc{white-space:normal;overflow:visible;text-overflow:clip}",
         ".lt-file-input{max-width:100%;font-size:11px;margin-top:8px;color:var(--lt-modal-text,#eef0f8)}",
         ".lt-externa-preview{max-width:100%;max-height:140px;display:block;margin-top:8px;",
         "border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);object-fit:contain}",
@@ -1337,6 +1338,14 @@ var require_style = __commonJS({
         ".lt-image-thumb{width:38px;height:38px;object-fit:cover;border-radius:6px;",
         "border:1px solid var(--lt-modal-line,#343a52);background:var(--lt-modal-bg,#12141c);flex:none}",
         ".lt-image-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}",
+        /* Nenhum rótulo de botão pode passar para fora da própria caixa. */
+        ".lt-btn,.lt-mini,.lt-origem-btn,.lt-modal-actions button,.materials-access-btn,",
+        ".card-enter{box-sizing:border-box;max-width:100%;min-width:0;overflow:hidden;",
+        "text-overflow:ellipsis;white-space:nowrap}",
+        ".lt-top-btns,.lt-card-actions,.lt-modal-actions,.lt-fc-toolbar,",
+        ".lt-controle,.lt-card-actions{flex-wrap:wrap;min-width:0}",
+        ".lt-top .lt-btn{min-width:30px}",
+        ".lt-mini{min-width:26px}",
         Themes2.themeCss()
       ].join("\n");
       global.LabTeslaStyle = CSS2;
