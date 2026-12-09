@@ -539,6 +539,7 @@ var require_core = __commonJS({
         if (campos.pdf) {
           if (!Array.isArray(a.pdfs)) a.pdfs = [];
           if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
+          while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
           a.pdfs.push(String(campos.pdf).trim());
           a.pdfTitulos.push(String(campos.tituloPdf || campos.titulo || "").trim());
         }
@@ -1944,11 +1945,9 @@ var TeslaView = class extends ItemView {
         desc: "Voc\xEA pode preencher os links agora ou depois em \u201C\uFF0B Material\u201D.",
         fields: [
           { key: "nome", label: "Nome da aula" },
-          { key: "tituloVideo", label: "T\xEDtulo da videoaula (opcional)" },
+          { key: "titulo", label: "T\xEDtulo do material (opcional)" },
           { key: "linkVideo", label: "Link da aula / v\xEDdeo (opcional)" },
-          { key: "tituloPdf", label: "T\xEDtulo do PDF (opcional)" },
           { key: "pdf", label: "Link do PDF (opcional)" },
-          { key: "tituloNota", label: "T\xEDtulo da nota (opcional)" },
           { key: "notaOrigem", label: "Nota do cofre (opcional)", placeholder: "caminho/Nota.md" }
         ],
         onSubmit: async (v) => {
@@ -1960,10 +1959,8 @@ var TeslaView = class extends ItemView {
           if (a) {
             p.data.addMaterial(a.id, {
               linkVideo: v.linkVideo,
-              tituloVideo: v.tituloVideo || v.nome,
-              tituloPdf: v.tituloPdf,
+              titulo: v.titulo || v.nome,
               pdf: v.pdf,
-              tituloNota: v.tituloNota,
               notaOrigem: v.notaOrigem
             });
           }
@@ -1982,17 +1979,15 @@ var TeslaView = class extends ItemView {
         const aula = p.data.findAula(aulaId);
         return form({
           title: "Adicionar material",
-          desc: "T\xEDtulo e link da videoaula, do PDF ou da nota do cofre.",
+          desc: "Um t\xEDtulo s\xF3 para o material que voc\xEA adicionar; preencha o link desejado.",
           fields: [
             {
-              key: "tituloVideo",
-              label: "T\xEDtulo da videoaula",
+              key: "titulo",
+              label: "T\xEDtulo",
               value: aula && aula.tituloVideo || aula && aula.nome || ""
             },
             { key: "linkVideo", label: "Link da aula / v\xEDdeo" },
-            { key: "tituloPdf", label: "T\xEDtulo do PDF", value: "" },
             { key: "pdf", label: "Link do PDF" },
-            { key: "tituloNota", label: "T\xEDtulo da nota", value: "" },
             { key: "notaOrigem", label: "Nota do cofre", placeholder: "caminho/Nota.md" }
           ],
           onSubmit: async (v) => {
@@ -2037,15 +2032,9 @@ var TeslaView = class extends ItemView {
         if (!a) return;
         const t = String(tipoBruto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const tituloAtual = p.data.tituloMaterial(a, t, valorAntigo, Number(indice));
-        const campos = t === "pdf" ? [
-          { key: "titulo", label: "T\xEDtulo do PDF", value: tituloAtual },
-          { key: "pdf", label: "Link/arquivo do PDF", value: valorAntigo }
-        ] : t === "video" ? [
-          { key: "titulo", label: "T\xEDtulo da videoaula", value: tituloAtual },
-          { key: "linkVideo", label: "Link do v\xEDdeo", value: valorAntigo }
-        ] : [
-          { key: "titulo", label: "T\xEDtulo da nota", value: tituloAtual },
-          { key: "notaOrigem", label: "Nota do cofre", value: valorAntigo }
+        const campos = [
+          { key: "titulo", label: "T\xEDtulo", value: tituloAtual },
+          t === "pdf" ? { key: "pdf", label: "Link/arquivo do PDF", value: valorAntigo } : t === "video" ? { key: "linkVideo", label: "Link do v\xEDdeo", value: valorAntigo } : { key: "notaOrigem", label: "Nota do cofre", value: valorAntigo }
         ];
         form({
           title: "Editar material",
