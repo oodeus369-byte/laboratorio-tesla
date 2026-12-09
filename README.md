@@ -12,7 +12,7 @@ Abra pelo ícone de laboratório na barra lateral ou pelo comando **Abrir Labora
 
 Navegação: **cartões de curso agrupados por `Categoria de Estudos`** → clique no curso (módulos e aulas) → clique na aula (materiais).
 
-As categorias vêm das notas de curso em `Brain/Estudos/Cursos/Note Cursos` (ex.: “Cursos para Concurso Público”, “Música”, “Técnico Profissionalizante”). `matéria do concurso:` só é usado como fallback.
+As categorias vêm de `Categoria de Estudos:` nas notas de curso **e de aula** — vale a nota modificada mais recentemente, então mudar a propriedade direto na nota e sincronizar funciona. `matéria do concurso:` só é usado como fallback.
 
 Botão **🎨 Tema** no painel: 12 temas, com preferência por escuros. Escuros: Bobina de Tesla (padrão), Painel de Instrumentos, Âmbar Noturno, Minimal Lab, Osciloscópio, Cobre e Ardósia, Violeta Profunda, Caderno de Campo, Tesla AC/DC e Grafite Azul. Claros (no fim da lista): Caderno de Laboratório e Laboratório Ártico. A escolha fica salva no `data.json` e vale também para os formulários.
 
