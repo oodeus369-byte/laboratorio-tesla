@@ -106,6 +106,9 @@ var require_core = __commonJS({
           this.state.config.cursosExcluidos = excluidos.filter(function(x) {
             return x !== nome;
           });
+          if (typeof this.host.persistirExcluidos === "function") {
+            this.host.persistirExcluidos(this.state.config.cursosExcluidos);
+          }
         }
         var c = this.state.cursos.find(function(x) {
           return x.nome === nome;
@@ -199,7 +202,9 @@ var require_core = __commonJS({
           if (!self.isCursoPath(path)) return;
           var fm = note.frontmatter || {};
           var cat = normCategoria(fm["Categoria de Estudos"] || fm["categoria de estudos"] || fm["Categoria de estudos"]);
-          if (cat) categoriaPorCurso[noteTitle(path)] = cat;
+          if (cat) {
+            categoriaPorCurso[noteTitle(path)] = { valor: cat, mtime: note.mtime || 0 };
+          }
           var banner = String(fm["banner"] || fm["Banner"] || "").trim();
           var tituloCurso = noteTitle(path);
           var cursoDaNota = self.ensureCurso(tituloCurso, "vault");
@@ -234,7 +239,13 @@ var require_core = __commonJS({
           if (!nomeCurso) nomeCurso = "Cursos sem nome";
           var curso = self.ensureCurso(nomeCurso, "vault");
           if (!curso) return;
-          var categoria = categoriaPorCurso[nomeCurso] || normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
+          var atual = categoriaPorCurso[nomeCurso] || { valor: "", mtime: 0 };
+          var catAula = normCategoria(fm["Categoria de Estudos"] || fm["categoria de estudos"] || fm["Categoria de estudos"]);
+          if (catAula && (note.mtime || 0) >= atual.mtime) {
+            atual = { valor: catAula, mtime: note.mtime || 0 };
+            categoriaPorCurso[nomeCurso] = atual;
+          }
+          var categoria = atual.valor || normName(fm["mat\xE9ria do concurso"] || fm["mat\xE9ria do concurso".toLowerCase()]);
           if (categoria) curso.categoria = categoria;
           var infoCurso = self.cursosPorTitulo && self.cursosPorTitulo[nomeCurso];
           if (infoCurso) {
@@ -328,6 +339,9 @@ var require_core = __commonJS({
             this.state.config.cursosExcluidos = this.state.config.cursosExcluidos || [];
             if (this.state.config.cursosExcluidos.indexOf(excluido.nome) === -1) {
               this.state.config.cursosExcluidos.push(excluido.nome);
+              if (typeof this.host.persistirExcluidos === "function") {
+                this.host.persistirExcluidos(this.state.config.cursosExcluidos);
+              }
             }
           }
           var mods = this.state.modulos.filter(function(m) {
@@ -1628,6 +1642,7 @@ var TeslaView = class extends ItemView {
               }
             }
             p.data.remover("curso", cursoId);
+            await p.saveData(p.data.state);
             view.route = { pagina: "inicio" };
             refresh();
             new Notice("Curso exclu\xEDdo: " + curso.nome + (apagada ? " (nota do cofre apagada)" : ""));
@@ -1669,6 +1684,7 @@ var TeslaView = class extends ItemView {
       onSync: () => {
         const notas = p.app.vault.getMarkdownFiles().map((f) => ({
           path: f.path,
+          mtime: f.stat && f.stat.mtime || 0,
           frontmatter: (p.app.metadataCache.getFileCache(f) || {}).frontmatter || {}
         }));
         const r = p.data.scanVault(notas);
@@ -1869,6 +1885,23 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       }
     }
   }
+  _salvarExcluidos(lista) {
+    const caminho = this.manifest.dir + "/excluidos.json";
+    try {
+      return this.app.vault.adapter.write(caminho, JSON.stringify(lista || []));
+    } catch (e) {
+      return Promise.resolve();
+    }
+  }
+  async _carregarExcluidos() {
+    const caminho = this.manifest.dir + "/excluidos.json";
+    try {
+      const texto = await this.app.vault.adapter.read(caminho);
+      const lista = JSON.parse(texto);
+      if (Array.isArray(lista)) this.data.state.config.cursosExcluidos = lista;
+    } catch (e) {
+    }
+  }
   _resolverBanner(valor) {
     const raw = String(valor || "").trim().replace(/^\[\[|\]\]$/g, "").replace(/\.md$/i, "").trim();
     if (!raw) return "";
@@ -2028,7 +2061,8 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
         const d = /* @__PURE__ */ new Date();
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       },
-      resolveBanner: (v) => self._resolverBanner(v)
+      resolveBanner: (v) => self._resolverBanner(v),
+      persistirExcluidos: (lista) => self._salvarExcluidos(lista)
     });
     this.registerView(VIEW_TYPE, (leaf) => new TeslaView(leaf, this));
     this.addRibbonIcon("flask-conical", "Abrir Laborat\xF3rio de Tesla", () => this.activate());
@@ -2037,9 +2071,11 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       name: "Abrir Laborat\xF3rio de Tesla",
       callback: () => this.activate()
     });
-    this.app.workspace.onLayoutReady(() => {
+    this.app.workspace.onLayoutReady(async () => {
+      await this._carregarExcluidos();
       const notas = this.app.vault.getMarkdownFiles().map((f) => ({
         path: f.path,
+        mtime: f.stat && f.stat.mtime || 0,
         frontmatter: (this.app.metadataCache.getFileCache(f) || {}).frontmatter || {}
       }));
       this.data.scanVault(notas);
