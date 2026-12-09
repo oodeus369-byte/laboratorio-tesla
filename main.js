@@ -582,10 +582,13 @@ var require_core = __commonJS({
         }
         return n;
       };
-      LabData.prototype.addFlashcard = function(aulaId, frente, verso) {
+      LabData.prototype.addFlashcard = function(aulaId, frente, verso, opts) {
+        opts = opts || {};
         var c = {
           id: uid("card"),
           aulaId: aulaId || null,
+          tipo: opts.tipo || "Normal",
+          tags: Array.isArray(opts.tags) ? opts.tags : [],
           frente: String(frente || "").trim(),
           verso: String(verso || "").trim(),
           nivel: 0,
@@ -593,6 +596,18 @@ var require_core = __commonJS({
           proximaRevisao: this._today()
         };
         this.state.flashcards.push(c);
+        this.save();
+        return c;
+      };
+      LabData.prototype.atualizarFlashcard = function(id, dados) {
+        var c = this.state.flashcards.find(function(x) {
+          return x.id === id;
+        });
+        if (!c || !dados) return null;
+        if (dados.tipo) c.tipo = dados.tipo;
+        if (dados.tags) c.tags = dados.tags;
+        if (dados.frente != null) c.frente = String(dados.frente).trim();
+        if (dados.verso != null) c.verso = String(dados.verso).trim();
         this.save();
         return c;
       };
@@ -645,6 +660,13 @@ var require_ui = __commonJS({
       "use strict";
       function esc(v) {
         return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function htmlSeguro(v) {
+        var s = String(v == null ? "" : v);
+        s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+        s = s.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+        s = s.replace(/javascript:/gi, "");
+        return s;
       }
       function fmtTempo(seg) {
         seg = Math.max(0, Math.round(seg || 0));
@@ -801,7 +823,7 @@ var require_ui = __commonJS({
           out.push('<div class="lt-empty-small">Nenhum flashcard nesta aula. Use \uFF0B Flashcard para criar um.</div>');
         }
         cards.forEach(function(c) {
-          out.push('<div class="lt-card-item"><div class="lt-card-frente">' + esc(c.frente) + '</div><div class="lt-card-verso">' + esc(c.verso) + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="card-ok" data-id="' + esc(c.id) + '">\u2713 Acertei</button><button class="lt-mini" data-act="card-err" data-id="' + esc(c.id) + '">\u2717 Errei</button><button class="lt-mini danger" data-act="card-del" data-id="' + esc(c.id) + '" title="Excluir flashcard">\u2715</button></div><div class="lt-tag">n\xEDvel ' + (c.nivel || 0) + " \xB7 pr\xF3xima " + esc(c.proximaRevisao || "\u2014") + "</div></div>");
+          out.push('<div class="lt-card-item"><div class="lt-card-meta"><span class="lt-tag">' + esc(c.tipo || "Normal") + "</span>" + (c.tags && c.tags.length ? '<span class="lt-tag">' + esc(c.tags.join(", ")) + "</span>" : "") + '</div><div class="lt-card-frente">' + htmlSeguro(c.frente) + '</div><div class="lt-card-verso">' + htmlSeguro(c.verso) + '</div><div class="lt-card-actions"><button class="lt-mini" data-act="card-ok" data-id="' + esc(c.id) + '">\u2713 Acertei</button><button class="lt-mini" data-act="card-err" data-id="' + esc(c.id) + '">\u2717 Errei</button><button class="lt-mini" data-act="card-edit" data-id="' + esc(c.id) + '" title="Editar flashcard">\u270E</button><button class="lt-mini danger" data-act="card-del" data-id="' + esc(c.id) + '" title="Excluir flashcard">\u2715</button></div><div class="lt-tag">n\xEDvel ' + (c.nivel || 0) + " \xB7 pr\xF3xima " + esc(c.proximaRevisao || "\u2014") + "</div></div>");
         });
         out.push("</section>");
         out.push("</div>");
@@ -851,6 +873,7 @@ var require_ui = __commonJS({
             if (a2 && a2.pdfs) h.onPdf(a2.pdfs[Number(el.getAttribute("data-indice")) || 0]);
           } else if (act === "tempo" && h.onTempo) h.onTempo(id);
           else if (act === "card" && h.onAddCard) h.onAddCard(id);
+          else if (act === "card-edit" && h.onEditarCard) h.onEditarCard(id);
           else if (act === "card-del" && h.onRemoverCard) h.onRemoverCard(id);
           else if (act === "card-ok" && h.onReview) h.onReview(id, true);
           else if (act === "card-err" && h.onReview) h.onReview(id, false);
@@ -1233,6 +1256,7 @@ var require_style = __commonJS({
         ".lt-material-row .lt-mini.danger{flex:none;padding:6px 10px}",
         ".lt-card-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;",
         "background:var(--bg3);display:flex;flex-direction:column;gap:6px}",
+        ".lt-card-meta{display:flex;gap:6px;flex-wrap:wrap}",
         ".lt-card-frente{font-weight:700;font-size:13px;color:var(--text);overflow-wrap:anywhere}",
         ".lt-card-verso{font-size:12px;color:var(--text3);overflow-wrap:anywhere}",
         ".lt-card-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}",
@@ -1270,6 +1294,21 @@ var require_style = __commonJS({
         "padding:8px;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);",
         "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);font-family:inherit;font-size:13px}",
         ".lt-modal-label + textarea{min-height:60px;resize:vertical}",
+        ".lt-fc-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;",
+        "border:1px solid var(--lt-modal-line,#343a52);border-bottom:none;border-radius:8px 8px 0 0;",
+        "background:var(--bg3,#1b1f2c)}",
+        ".lt-fc-toolbar button{font-size:11px;padding:4px 8px;border-radius:6px;",
+        "border:1px solid var(--lt-modal-line,#343a52);background:transparent;",
+        "color:var(--lt-modal-text,#eef0f8);cursor:pointer;font-family:inherit}",
+        ".lt-fc-editor{min-height:110px;padding:10px;overflow:auto;",
+        "border:1px solid var(--lt-modal-line,#343a52);border-radius:0 0 8px 8px;",
+        "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);",
+        "font-size:13px;line-height:1.5}",
+        ".lt-fc-editor ul,.lt-fc-editor ol{padding-left:22px;margin:0}",
+        ".lt-fc-inputrow{display:flex;gap:6px;margin:4px 0 8px}",
+        ".lt-fc-inputrow input{flex:1 1 auto;padding:6px;border-radius:6px;",
+        "border:1px solid var(--lt-modal-line,#343a52);background:var(--lt-modal-bg,#12141c);",
+        "color:var(--lt-modal-text,#eef0f8)}",
         ".lt-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}",
         ".lt-vis-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;",
         "border:1px solid var(--lt-modal-line,#343a52);border-radius:8px;padding:8px}",
@@ -1544,6 +1583,90 @@ var FormModal = class extends Modal {
       });
       this.close();
       if (o.onSubmit) o.onSubmit(v);
+    };
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
+var FlashcardModal = class extends Modal {
+  constructor(app, opts) {
+    super(app);
+    this.opts = opts || {};
+    this.card = opts.card || null;
+  }
+  _editor(rotulo, valor) {
+    const el = this.contentEl;
+    el.createEl("label", { text: rotulo, cls: "lt-modal-label" });
+    const bar = el.createDiv({ cls: "lt-fc-toolbar" });
+    const editor = el.createDiv({ cls: "lt-fc-editor", attr: { contenteditable: "true" } });
+    editor.innerHTML = valor || "";
+    const formatos = [
+      ["B", "bold"],
+      ["I", "italic"],
+      ["U", "underline"],
+      ["S", "strikeThrough"],
+      ["1.", "insertOrderedList"],
+      ["\u2022", "insertUnorderedList"],
+      ["Normal", "formatBlock"],
+      ["TX", "removeFormat"]
+    ];
+    formatos.forEach(([rotulo2, cmd]) => {
+      const b = bar.createEl("button", { text: rotulo2 });
+      b.onmousedown = (ev) => ev.preventDefault();
+      b.onclick = () => {
+        editor.focus();
+        if (cmd === "formatBlock") document.execCommand("formatBlock", false, "p");
+        else document.execCommand(cmd, false, null);
+      };
+    });
+    ["LINK", "IMAGEM"].forEach((nome) => {
+      const b = bar.createEl("button", { text: nome });
+      b.onmousedown = (ev) => ev.preventDefault();
+      b.onclick = () => {
+        let linha = editor.parentElement.querySelector(".lt-fc-inputrow");
+        if (!linha) linha = editor.parentElement.createDiv({ cls: "lt-fc-inputrow" });
+        linha.empty();
+        const campo = linha.createEl("input", { type: "text" });
+        campo.placeholder = nome === "LINK" ? "https://..." : "https://.../imagem.png";
+        const aplicar = linha.createEl("button", { text: "Aplicar" });
+        aplicar.onclick = () => {
+          editor.focus();
+          document.execCommand(nome === "LINK" ? "createLink" : "insertImage", false, campo.value);
+          linha.empty();
+        };
+      };
+    });
+    return editor;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: this.card ? "Editar flashcard" : "Novo Flashcard" });
+    el.createEl("label", { text: "TIPO", cls: "lt-modal-label" });
+    this.tipo = el.createEl("select");
+    ["Normal", "Conceito", "Defini\xE7\xE3o", "F\xF3rmula", "Pergunta"].forEach((t) => {
+      this.tipo.createEl("option", { value: t, text: t });
+    });
+    this.tipo.value = this.card && this.card.tipo || "Normal";
+    this.frente = this._editor("FRENTE / PERGUNTA", this.card && this.card.frente || "");
+    this.verso = this._editor("VERSO / RESPOSTA", this.card && this.card.verso || "");
+    el.createEl("label", { text: "TAGS", cls: "lt-modal-label" });
+    this.tags = el.createEl("input", { type: "text" });
+    this.tags.placeholder = "separe por v\xEDrgula";
+    this.tags.value = (this.card && this.card.tags || []).join(", ");
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+    row.createEl("button", { text: "Salvar card", cls: "mod-cta" }).onclick = () => {
+      const frente = this.frente.innerHTML.trim();
+      const verso = this.verso.innerHTML.trim();
+      if (!frente) {
+        new Notice("Escreva a frente do flashcard.");
+        return;
+      }
+      const tags = String(this.tags.value || "").split(",").map((s) => s.trim()).filter(Boolean);
+      const dados = { tipo: this.tipo.value, tags, frente, verso };
+      this.close();
+      if (this.opts.onSubmit) this.opts.onSubmit(dados);
     };
   }
   onClose() {
@@ -2118,22 +2241,25 @@ var TeslaView = class extends ItemView {
         view._updateTimerLabel();
         new Notice("Cron\xF4metro iniciado. Clique de novo na mesma aula para parar.");
       },
-      onAddCard: (aulaId) => form({
-        title: "Novo flashcard",
-        fields: [
-          { key: "frente", label: "Frente" },
-          { key: "verso", label: "Verso" }
-        ],
-        onSubmit: (v) => {
-          if (!v.frente) {
-            new Notice("Informe a frente do flashcard.");
-            return;
-          }
-          p.data.addFlashcard(aulaId, v.frente, v.verso);
+      onAddCard: (aulaId) => new FlashcardModal(p.app, {
+        onSubmit: (d) => {
+          p.data.addFlashcard(aulaId, d.frente, d.verso, d);
           refresh();
           new Notice("Flashcard criado nesta aula.");
         }
-      }),
+      }).open(),
+      onEditarCard: (id) => {
+        const cartao = p.data.state.flashcards.find((x) => x.id === id);
+        if (!cartao) return;
+        new FlashcardModal(p.app, {
+          card: cartao,
+          onSubmit: (d) => {
+            p.data.atualizarFlashcard(id, d);
+            refresh();
+            new Notice("Flashcard atualizado.");
+          }
+        }).open();
+      },
       onReview: (id, acerto) => {
         p.data.revisarFlashcard(id, acerto);
         refresh();
