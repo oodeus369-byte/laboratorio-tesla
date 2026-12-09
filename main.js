@@ -777,7 +777,7 @@ var require_ui = __commonJS({
         out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div><button class="lt-mini" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-material-list">');
         var tem = false;
         function linhaMaterial(abrirAct, abrirId, icone, titulo, tipo, valor, extra) {
-          return '<div class="lt-material-row"><button class="materials-access-btn" data-act="' + abrirAct + '" data-id="' + esc(abrirId) + '"' + (extra || "") + '><span class="materials-access-logo">' + icone + '</span><span class="materials-access-title">' + esc(titulo) + '</span><span class="materials-access-count">' + esc(tipo) + '</span></button><button class="lt-mini" data-act="editar-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Editar t\xEDtulo e link">\u270E</button><button class="lt-mini danger" data-act="excluir-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Remover da interface">\u2715</button></div>';
+          return '<div class="lt-material-row"><button class="materials-access-btn" data-act="' + abrirAct + '" data-id="' + esc(abrirId) + '" title="' + esc(titulo) + '"' + (extra || "") + '><span class="materials-access-logo">' + icone + '</span><span class="materials-access-title">' + esc(titulo) + '</span><span class="materials-access-count">' + esc(tipo) + '</span></button><button class="lt-mini" data-act="editar-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Editar t\xEDtulo e link">\u270E</button><button class="lt-mini danger" data-act="excluir-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Remover da interface">\u2715</button></div>';
         }
         if (a.notaOrigem && data.materialVisivel(a, "nota", a.notaOrigem)) {
           tem = true;
@@ -1251,8 +1251,8 @@ var require_style = __commonJS({
         ".lt-tag{font-size:10px;color:var(--text3);border:1px solid var(--border);border-radius:6px;padding:1px 5px;white-space:nowrap}",
         ".lt-tag.ok{color:var(--green);border-color:var(--green)}",
         ".lt-material-list{display:flex;flex-direction:column;gap:8px}",
-        ".lt-material-row{display:flex;gap:6px;align-items:stretch}",
-        ".lt-material-row .materials-access-btn{flex:1 1 auto;min-width:0}",
+        ".lt-material-row{display:flex;gap:6px;align-items:stretch;width:100%;min-width:0}",
+        ".lt-material-row .materials-access-btn{flex:1 1 auto;min-width:0;overflow:hidden}",
         ".lt-material-row .lt-mini.danger{flex:none;padding:6px 10px}",
         ".lt-card-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;",
         "background:var(--bg3);display:flex;flex-direction:column;gap:6px}",
@@ -1266,7 +1266,8 @@ var require_style = __commonJS({
         ".lt-wrap .materials-access-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,142,247,.08)}",
         ".lt-wrap .materials-access-logo{font-size:16px}",
         ".lt-wrap .materials-access-logo.pdf{color:var(--yellow)}",
-        ".lt-wrap .materials-access-title{flex:1 1 auto}",
+        ".lt-wrap .materials-access-title{flex:1 1 auto;min-width:0;overflow:hidden;",
+        "text-overflow:ellipsis;white-space:nowrap}",
         ".lt-wrap .materials-access-count{border-radius:999px;background:rgba(79,142,247,.12);color:var(--accent);",
         "font-family:var(--font-monospace,monospace);font-size:10px;font-weight:900;padding:2px 8px}",
         ".lt-controle{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px}",
