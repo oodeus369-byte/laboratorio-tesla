@@ -1295,6 +1295,7 @@ var require_style = __commonJS({
         "padding:8px;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52);",
         "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);font-family:inherit;font-size:13px}",
         ".lt-modal-label + textarea{min-height:60px;resize:vertical}",
+        ".lt-fc-bloco{display:flex;flex-direction:column;min-width:0}",
         ".lt-fc-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;",
         "border:1px solid var(--lt-modal-line,#343a52);border-bottom:none;border-radius:8px 8px 0 0;",
         "background:var(--bg3,#1b1f2c)}",
@@ -1709,9 +1710,52 @@ var FlashcardModal = class extends Modal {
   _editor(rotulo, valor) {
     const el = this.contentEl;
     el.createEl("label", { text: rotulo, cls: "lt-modal-label" });
-    const bar = el.createDiv({ cls: "lt-fc-toolbar" });
-    const editor = el.createDiv({ cls: "lt-fc-editor", attr: { contenteditable: "true" } });
+    const bloco = el.createDiv({ cls: "lt-fc-bloco" });
+    const bar = bloco.createDiv({ cls: "lt-fc-toolbar" });
+    const editor = bloco.createDiv({ cls: "lt-fc-editor", attr: { contenteditable: "true" } });
     editor.innerHTML = valor || "";
+    let selecaoSalva = null;
+    const guardarSelecao = () => {
+      const s = window.getSelection();
+      if (s && s.rangeCount && editor.contains(s.anchorNode)) {
+        selecaoSalva = s.getRangeAt(0).cloneRange();
+      }
+    };
+    const restaurarSelecao = () => {
+      editor.focus();
+      if (selecaoSalva) {
+        try {
+          const s = window.getSelection();
+          s.removeAllRanges();
+          s.addRange(selecaoSalva);
+        } catch (e) {
+        }
+      }
+    };
+    ["keyup", "mouseup", "input"].forEach((ev) => editor.addEventListener(ev, guardarSelecao));
+    const executar = (cmd, parametro) => {
+      restaurarSelecao();
+      if (cmd === "removeFormat") {
+        const s = window.getSelection();
+        if (!s || s.isCollapsed || !String(s.toString()).trim()) {
+          const range = document.createRange();
+          range.selectNodeContents(editor);
+          const s2 = window.getSelection();
+          s2.removeAllRanges();
+          s2.addRange(range);
+        }
+      }
+      const ok = document.execCommand(cmd, false, parametro || null);
+      if (cmd === "formatBlock" && !ok) {
+        const s = window.getSelection();
+        let no = s && s.anchorNode;
+        while (no && no !== editor && no.nodeName !== "P" && no.nodeName !== "DIV") {
+          no = no.parentNode;
+        }
+        if (no && no !== editor) no.replaceWith(document.createTextNode(no.textContent));
+      }
+      guardarSelecao();
+    };
     const formatos = [
       ["B", "bold"],
       ["I", "italic"],
@@ -1722,28 +1766,37 @@ var FlashcardModal = class extends Modal {
       ["Normal", "formatBlock"],
       ["TX", "removeFormat"]
     ];
-    formatos.forEach(([rotulo2, cmd]) => {
-      const b = bar.createEl("button", { text: rotulo2 });
+    formatos.forEach(([rotuloBotao, cmd]) => {
+      const b = bar.createEl("button", { text: rotuloBotao });
       b.onmousedown = (ev) => ev.preventDefault();
-      b.onclick = () => {
-        editor.focus();
-        if (cmd === "formatBlock") document.execCommand("formatBlock", false, "p");
-        else document.execCommand(cmd, false, null);
-      };
+      b.onclick = () => executar(cmd, cmd === "formatBlock" ? "p" : null);
     });
     const linkBtn = bar.createEl("button", { text: "LINK" });
     linkBtn.onmousedown = (ev) => ev.preventDefault();
     linkBtn.onclick = () => {
-      let linha = editor.parentElement.querySelector(".lt-fc-inputrow");
-      if (!linha) linha = editor.parentElement.createDiv({ cls: "lt-fc-inputrow" });
+      let linha = bloco.querySelector(".lt-fc-inputrow");
+      if (!linha) linha = bloco.createDiv({ cls: "lt-fc-inputrow" });
+      bloco.insertBefore(linha, editor);
       linha.empty();
       const campo = linha.createEl("input", { type: "text" });
       campo.placeholder = "https://...";
       const aplicar = linha.createEl("button", { text: "Aplicar" });
       aplicar.onclick = () => {
-        editor.focus();
-        document.execCommand("createLink", false, campo.value);
-        linha.empty();
+        restaurarSelecao();
+        let url = String(campo.value || "").trim();
+        if (!url) return;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+        const s = window.getSelection();
+        const texto = String(s ? s.toString() : "").trim();
+        const seguro = url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        if (texto) {
+          document.execCommand("createLink", false, url);
+        } else {
+          const rotulo2 = url.replace(/^https?:\/\//i, "").slice(0, 48).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+          document.execCommand("insertHTML", false, '<a href="' + seguro + '">' + rotulo2 + "</a>");
+        }
+        guardarSelecao();
+        linha.remove();
       };
     };
     const imagemBtn = bar.createEl("button", { text: "IMAGEM" });
@@ -1755,7 +1808,7 @@ var FlashcardModal = class extends Modal {
           url = this.app.vault.adapter.getResourcePath(caminho);
         } catch (e) {
         }
-        editor.focus();
+        restaurarSelecao();
         document.execCommand("insertImage", false, url);
       }).open();
       const externa = () => new ImagemExternaModal(this.app, async (valor2) => {
@@ -1766,7 +1819,7 @@ var FlashcardModal = class extends Modal {
           } catch (e) {
           }
         }
-        editor.focus();
+        restaurarSelecao();
         document.execCommand("insertImage", false, url);
       }).open();
       new OrigemImagemModal(this.app, interna, externa).open();
