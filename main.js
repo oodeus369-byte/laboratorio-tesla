@@ -1149,12 +1149,42 @@ var require_style = __commonJS({
   }
 });
 
-// src/note-writer.js
-var require_note_writer = __commonJS({
-  "src/note-writer.js"(exports2, module2) {
+// src/templates.js
+var require_templates = __commonJS({
+  "src/templates.js"(exports2, module2) {
     (function(global) {
       "use strict";
-      var TEMPLATE_PADRAO = [
+      var TEMPLATE_CURSO = [
+        "---",
+        "tipo: curso",
+        "Imagens:",
+        "Status: N\xE3o Iniciado",
+        "Categoria de Estudos:",
+        "Informa\xE7\xF5es:",
+        "URL:",
+        "Aulas Assistidas:",
+        "Total de aulas: 0",
+        "Brain:",
+        '  - "[[Cursos & Estudos|Cursos & Estudos]]"',
+        "tags:",
+        "  - CursosEstudos",
+        "Excluso: Template  curso",
+        'banner: "[[Aula 1 - Bem-vindo ao Portal de Ensino.png]]"',
+        "---",
+        "---",
+        "",
+        "",
+        "```button",
+        "name Novo Estudo",
+        "type command",
+        "action QuickAdd: Novo Estudo",
+        "",
+        "```",
+        "",
+        "",
+        ""
+      ].join("\n");
+      var TEMPLATE_AULA = [
         "---",
         "tipo: tarefa de curso",
         "Feito:",
@@ -1168,11 +1198,36 @@ var require_note_writer = __commonJS({
         "tags:",
         "  - notacursosestudos",
         "Brain:",
+        'banner: "[[Pasted image 20260913175233.png]]"',
+        '"-":',
         "---",
+        "```button",
+        "name Mapa Conceitual",
+        "type command",
+        "action QuickAdd: Mapa Conceitual",
         "",
-        "# {{TITULO}}",
-        ""
+        "```",
+        "```button",
+        "name Mapa Conceitual Canvas",
+        "type command",
+        "action QuickAdd: Novo Canva de Estudo Cursos",
+        "",
+        "```",
+        "---"
       ].join("\n");
+      var api = { TEMPLATE_CURSO, TEMPLATE_AULA };
+      global.LabTeslaTemplates = api;
+      if (typeof module2 !== "undefined" && module2.exports) module2.exports = api;
+    })(typeof window !== "undefined" ? window : globalThis);
+  }
+});
+
+// src/note-writer.js
+var require_note_writer = __commonJS({
+  "src/note-writer.js"(exports2, module2) {
+    (function(global) {
+      "use strict";
+      var TEMPLATE_PADRAO = require_templates().TEMPLATE_AULA;
       function escReg(s) {
         return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       }
@@ -1290,6 +1345,7 @@ var ui = require_ui();
 var CSS = require_style();
 var Note = require_note_writer();
 var Themes = require_themes();
+var Templates = require_templates();
 var VIEW_TYPE = "laboratorio-tesla-view";
 var STYLE_ID = "lt-lab-style";
 var FormModal = class extends Modal {
@@ -1975,19 +2031,7 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       } catch (e) {
       }
     }
-    return [
-      "---",
-      "tipo: curso",
-      "Categoria de Estudos:",
-      "tags:",
-      "  - CursosEstudos",
-      "Excluso:",
-      "banner:",
-      "---",
-      "",
-      "# {{TITULO}}",
-      ""
-    ].join("\n");
+    return Templates.TEMPLATE_CURSO;
   }
   async _garantirNotaCurso(curso) {
     let arquivo = curso.notaOrigem ? this.app.vault.getAbstractFileByPath(curso.notaOrigem) : null;
