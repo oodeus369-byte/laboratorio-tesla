@@ -1309,6 +1309,16 @@ var require_style = __commonJS({
         ".lt-fc-editor ul,.lt-fc-editor ol{padding-left:22px;margin:0}",
         ".lt-fc-editor img,.lt-card-frente img,.lt-card-verso img{max-width:100%;height:auto;",
         "display:block;margin:6px 0;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52)}",
+        ".lt-fc-toolbar button.lt-fc-style{background:var(--bg3,#1b1f2c);",
+        "border-color:var(--lt-accent,#8b6cff);color:var(--lt-modal-text,#eef0f8);font-weight:700}",
+        ".lt-fc-matematica{display:flex;flex-wrap:wrap;gap:4px;padding:6px;",
+        "border-bottom:1px solid var(--lt-modal-line,#343a52);background:var(--bg3,#1b1f2c)}",
+        ".lt-fc-matematica button{min-width:34px;font-size:14px;padding:6px;border-radius:6px;",
+        "border:1px solid var(--lt-modal-line,#343a52);background:transparent;",
+        "color:var(--lt-modal-text,#eef0f8);cursor:pointer;font-family:inherit}",
+        ".lt-fc-editor pre,.lt-fc-editor blockquote,.lt-fc-editor h3{margin:6px 0}",
+        ".lt-fc-editor pre{background:rgba(0,0,0,.25);padding:8px;border-radius:6px;white-space:pre-wrap}",
+        ".lt-fc-editor blockquote{border-left:3px solid var(--lt-accent,#8b6cff);padding-left:10px}",
         ".lt-fc-inputrow{display:flex;gap:6px;margin:4px 0 8px}",
         ".lt-origem-opcoes{display:flex;flex-direction:column;gap:8px;margin:10px 0}",
         ".lt-origem-btn{display:flex;flex-direction:column;gap:4px;align-items:flex-start;",
@@ -1617,6 +1627,39 @@ var FormModal = class extends Modal {
     this.contentEl.empty();
   }
 };
+var EstiloModal = class extends Modal {
+  constructor(app, atual, aoEscolher) {
+    super(app);
+    this.atual = atual;
+    this.aoEscolher = aoEscolher;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.createEl("h2", { text: "Estilo do texto" });
+    const opcoes = el.createDiv({ cls: "lt-vis-list" });
+    [
+      ["Normal", "p"],
+      ["T\xEDtulo", "h3"],
+      ["Cita\xE7\xE3o", "blockquote"],
+      ["C\xF3digo", "pre"]
+    ].forEach(([nome, tag]) => {
+      const linha = opcoes.createEl("label", { cls: "lt-vis-row" });
+      const radio = linha.createEl("input", { type: "radio", attr: { name: "lt-estilo" } });
+      radio.value = nome;
+      radio.checked = nome === this.atual;
+      radio.onchange = () => {
+        this.close();
+        this.aoEscolher(nome, tag);
+      };
+      linha.createSpan({ text: nome });
+    });
+    const row = el.createDiv({ cls: "lt-modal-actions" });
+    row.createEl("button", { text: "Cancelar" }).onclick = () => this.close();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var OrigemImagemModal = class extends Modal {
   constructor(app, aoInterna, aoExterna) {
     super(app);
@@ -1749,10 +1792,15 @@ var FlashcardModal = class extends Modal {
       if (cmd === "formatBlock" && !ok) {
         const s = window.getSelection();
         let no = s && s.anchorNode;
-        while (no && no !== editor && no.nodeName !== "P" && no.nodeName !== "DIV") {
+        const blocos = ["P", "DIV", "H1", "H2", "H3", "BLOCKQUOTE", "PRE"];
+        while (no && no !== editor && blocos.indexOf(no.nodeName) === -1) {
           no = no.parentNode;
         }
-        if (no && no !== editor) no.replaceWith(document.createTextNode(no.textContent));
+        if (no && no !== editor) {
+          const novo = document.createElement(parametro);
+          novo.innerHTML = no.innerHTML;
+          no.replaceWith(novo);
+        }
       }
       guardarSelecao();
     };
@@ -1763,14 +1811,70 @@ var FlashcardModal = class extends Modal {
       ["S", "strikeThrough"],
       ["1.", "insertOrderedList"],
       ["\u2022", "insertUnorderedList"],
-      ["Normal", "formatBlock"],
       ["TX", "removeFormat"]
     ];
     formatos.forEach(([rotuloBotao, cmd]) => {
       const b = bar.createEl("button", { text: rotuloBotao });
       b.onmousedown = (ev) => ev.preventDefault();
-      b.onclick = () => executar(cmd, cmd === "formatBlock" ? "p" : null);
+      b.onclick = () => executar(cmd, null);
     });
+    let estiloAtual = "Normal";
+    const estiloBtn = bar.createEl("button", { text: "Normal", cls: "lt-fc-style" });
+    estiloBtn.onmousedown = (ev) => ev.preventDefault();
+    estiloBtn.onclick = () => {
+      new EstiloModal(this.app, estiloAtual, (nome, tag) => {
+        estiloAtual = nome;
+        estiloBtn.textContent = nome;
+        executar("formatBlock", tag);
+      }).open();
+    };
+    const matBtn = bar.createEl("button", { text: "\u221A\u03C0" });
+    matBtn.onmousedown = (ev) => ev.preventDefault();
+    matBtn.onclick = () => {
+      let paleta = bloco.querySelector(".lt-fc-matematica");
+      if (!paleta) {
+        paleta = bloco.createDiv({ cls: "lt-fc-matematica" });
+        bloco.insertBefore(paleta, editor);
+        [
+          "\u221A",
+          "\u221B",
+          "\u221C",
+          "\u03C0",
+          "\xB1",
+          "\xD7",
+          "\xF7",
+          "\u2260",
+          "\u2264",
+          "\u2265",
+          "\u2248",
+          "\u221E",
+          "\u03A3",
+          "\u222B",
+          "\u0394",
+          "\u0398",
+          "\u03A9",
+          "\xB2",
+          "\xB3",
+          "\xBD",
+          "\xBC",
+          "\xBE",
+          "\xB0",
+          "\u2192",
+          "\u2194",
+          "\u2234"
+        ].forEach((simbolo) => {
+          const b = paleta.createEl("button", { text: simbolo });
+          b.onmousedown = (ev) => ev.preventDefault();
+          b.onclick = () => {
+            restaurarSelecao();
+            document.execCommand("insertText", false, simbolo);
+            guardarSelecao();
+          };
+        });
+      } else {
+        paleta.remove();
+      }
+    };
     const linkBtn = bar.createEl("button", { text: "LINK" });
     linkBtn.onmousedown = (ev) => ev.preventDefault();
     linkBtn.onclick = () => {
@@ -1860,7 +1964,7 @@ var FlashcardModal = class extends Modal {
     });
     el.createEl("label", { text: "TIPO", cls: "lt-modal-label" });
     this.tipo = el.createEl("select");
-    ["Normal", "Conceito", "Defini\xE7\xE3o", "F\xF3rmula", "Pergunta"].forEach((t) => {
+    ["Flip", "Normal", "Conceito", "Defini\xE7\xE3o", "F\xF3rmula", "Pergunta"].forEach((t) => {
       this.tipo.createEl("option", { value: t, text: t });
     });
     this.tipo.value = this.card && this.card.tipo || "Normal";
