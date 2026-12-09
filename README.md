@@ -42,6 +42,8 @@ A **capa** de cada curso vem de `banner:` na nota de curso — pode ser `[[image
 
 O `data.json` com o progresso fica apenas na pasta do plugin no seu vault. **Nunca** é publicado no GitHub nem apagado pelo deploy. O plugin escreve em notas Markdown **apenas** para criar a nota de uma aula nova ou atualizar os campos da nota vinculada a ela; o texto do caderno e as demais propriedades do template são preservados.
 
+**Templates:** o plugin prefere os arquivos `Templates/Cursos-Templates/Cursos/Novo Curso.md` e `Templates/Cursos-Templates/Tarefas Cursos/Módulo - 0.md` do cofre. Se não existirem, usa cópias completas embutidas no `main.js` — o plugin funciona em qualquer vault sem precisar copiar templates à mão.
+
 ## Versão
 
 v1.0.0 — primeiro release.
