@@ -1306,6 +1306,8 @@ var require_style = __commonJS({
         "background:var(--lt-modal-bg,#12141c);color:var(--lt-modal-text,#eef0f8);",
         "font-size:13px;line-height:1.5}",
         ".lt-fc-editor ul,.lt-fc-editor ol{padding-left:22px;margin:0}",
+        ".lt-fc-editor img,.lt-card-frente img,.lt-card-verso img{max-width:100%;height:auto;",
+        "display:block;margin:6px 0;border-radius:8px;border:1px solid var(--lt-modal-line,#343a52)}",
         ".lt-fc-inputrow{display:flex;gap:6px;margin:4px 0 8px}",
         ".lt-fc-inputrow input{flex:1 1 auto;padding:6px;border-radius:6px;",
         "border:1px solid var(--lt-modal-line,#343a52);background:var(--lt-modal-bg,#12141c);",
@@ -1621,28 +1623,68 @@ var FlashcardModal = class extends Modal {
         else document.execCommand(cmd, false, null);
       };
     });
-    ["LINK", "IMAGEM"].forEach((nome) => {
-      const b = bar.createEl("button", { text: nome });
-      b.onmousedown = (ev) => ev.preventDefault();
-      b.onclick = () => {
-        let linha = editor.parentElement.querySelector(".lt-fc-inputrow");
-        if (!linha) linha = editor.parentElement.createDiv({ cls: "lt-fc-inputrow" });
+    const linkBtn = bar.createEl("button", { text: "LINK" });
+    linkBtn.onmousedown = (ev) => ev.preventDefault();
+    linkBtn.onclick = () => {
+      let linha = editor.parentElement.querySelector(".lt-fc-inputrow");
+      if (!linha) linha = editor.parentElement.createDiv({ cls: "lt-fc-inputrow" });
+      linha.empty();
+      const campo = linha.createEl("input", { type: "text" });
+      campo.placeholder = "https://...";
+      const aplicar = linha.createEl("button", { text: "Aplicar" });
+      aplicar.onclick = () => {
+        editor.focus();
+        document.execCommand("createLink", false, campo.value);
         linha.empty();
-        const campo = linha.createEl("input", { type: "text" });
-        campo.placeholder = nome === "LINK" ? "https://..." : "https://.../imagem.png";
-        const aplicar = linha.createEl("button", { text: "Aplicar" });
-        aplicar.onclick = () => {
-          editor.focus();
-          document.execCommand(nome === "LINK" ? "createLink" : "insertImage", false, campo.value);
-          linha.empty();
-        };
       };
+    };
+    const imagemBtn = bar.createEl("button", { text: "IMAGEM" });
+    imagemBtn.onmousedown = (ev) => ev.preventDefault();
+    imagemBtn.onclick = () => {
+      new ImagePickerModal(this.app, (caminho) => {
+        let url = caminho;
+        try {
+          url = this.app.vault.adapter.getResourcePath(caminho);
+        } catch (e) {
+        }
+        editor.focus();
+        document.execCommand("insertImage", false, url);
+      }).open();
+    };
+    editor.addEventListener("paste", (ev) => {
+      const itens = ev.clipboardData && ev.clipboardData.items || [];
+      for (const item of itens) {
+        if (item.type && item.type.indexOf("image/") === 0) {
+          const arquivo = item.getAsFile();
+          if (!arquivo) continue;
+          let selecao = null;
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount) selecao = sel.getRangeAt(0).cloneRange();
+          const leitor = new FileReader();
+          leitor.onload = () => {
+            editor.focus();
+            if (selecao) {
+              const s = window.getSelection();
+              s.removeAllRanges();
+              s.addRange(selecao);
+            }
+            document.execCommand("insertImage", false, leitor.result);
+          };
+          leitor.readAsDataURL(arquivo);
+          ev.preventDefault();
+          return;
+        }
+      }
     });
     return editor;
   }
   onOpen() {
     const el = this.contentEl;
     el.createEl("h2", { text: this.card ? "Editar flashcard" : "Novo Flashcard" });
+    el.createEl("p", {
+      text: "Dica: use IMAGEM para escolher uma foto do cofre ou cole uma imagem com Ctrl+V.",
+      cls: "lt-modal-desc"
+    });
     el.createEl("label", { text: "TIPO", cls: "lt-modal-label" });
     this.tipo = el.createEl("select");
     ["Normal", "Conceito", "Defini\xE7\xE3o", "F\xF3rmula", "Pergunta"].forEach((t) => {
