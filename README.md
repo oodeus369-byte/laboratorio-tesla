@@ -16,7 +16,7 @@ As categorias vêm de `Categoria de Estudos:` nas notas de curso **e de aula** �
 
 Botão **🎨 Tema** no painel: 12 temas, com preferência por escuros. Escuros: Bobina de Tesla (padrão), Painel de Instrumentos, Âmbar Noturno, Minimal Lab, Osciloscópio, Cobre e Ardósia, Violeta Profunda, Caderno de Campo, Tesla AC/DC e Grafite Azul. Claros (no fim da lista): Caderno de Laboratório e Laboratório Ártico. A escolha fica salva no `data.json` e vale também para os formulários.
 
-**Flashcards:** cada aula tem uma seção com frente, verso, tipo, tags, nível e próxima revisão. Use ✓ Acertei / ✗ Errei para evoluir o card, ✎ para editar e ✕ para excluí-lo. O formulário tem editores ricos (negrito, itálico, sublinhado, listas, link, imagem), como no Track. O botão IMAGEM abre as imagens do cofre; você também pode colar uma imagem com Ctrl+V em FRENTE ou VERSO.
+**Flashcards:** cada aula tem uma seção com frente, verso, tipo, tags, nível e próxima revisão. Use ✓ Acertei / ✗ Errei para evoluir o card, ✎ para editar e ✕ para excluí-lo. O formulário tem editores ricos (negrito, itálico, sublinhado, listas, link, imagem), como no Track. O botão IMAGEM abre as imagens do cofre; EXTERNA aceita URL ou arquivo do dispositivo (celular/PC); você também pode colar uma imagem com Ctrl+V em FRENTE ou VERSO. Arquivos locais são salvos em `Mídias/Imagens`. A capa também tem opção de imagem externa.
 
 Materiais da aula: um único campo **Título** serve para vídeo, PDF ou nota (o nome da aula vem preenchido por padrão) e aparece no botão; o botão ✎ edita título e link. O botão **✎** edita título e link depois de adicionado; o **✕** apenas **esconde o atalho** na interface — não apaga nada da nota do cofre. O material oculto continua oculto após sincronizar.
 
