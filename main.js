@@ -168,6 +168,7 @@ var require_core = __commonJS({
             dataConclusao: null,
             tempoAssistido: 0,
             pdfs: [],
+            materiaisOcultos: { nota: false, video: false, pdfs: [] },
             fonte: origem || "manual",
             notaOrigem: path || null
           };
@@ -432,6 +433,32 @@ var require_core = __commonJS({
       LabData.prototype.getTema = function() {
         return this.state.config.tema || "bobina";
       };
+      LabData.prototype.materiaisOcultos = function(a) {
+        if (!a.materiaisOcultos || typeof a.materiaisOcultos !== "object") {
+          a.materiaisOcultos = { nota: false, video: false, pdfs: [] };
+        }
+        if (!Array.isArray(a.materiaisOcultos.pdfs)) a.materiaisOcultos.pdfs = [];
+        return a.materiaisOcultos;
+      };
+      LabData.prototype.esconderMaterial = function(aulaId, tipo, valor) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        var ocultos = this.materiaisOcultos(a);
+        if (tipo === "nota") ocultos.nota = true;
+        else if (tipo === "video") ocultos.video = true;
+        else if (tipo === "pdf") {
+          if (ocultos.pdfs.indexOf(valor) === -1) ocultos.pdfs.push(valor);
+        } else return null;
+        this.save();
+        return a;
+      };
+      LabData.prototype.materialVisivel = function(a, tipo, valor) {
+        var ocultos = this.materiaisOcultos(a);
+        if (tipo === "nota") return !ocultos.nota;
+        if (tipo === "video") return !ocultos.video;
+        if (tipo === "pdf") return ocultos.pdfs.indexOf(valor) === -1;
+        return true;
+      };
       LabData.prototype.setBanner = function(cursoId, valor) {
         var c = this.findCurso(cursoId);
         if (!c) return null;
@@ -667,17 +694,29 @@ var require_ui = __commonJS({
         out.push(topbar(a.nome, (curso ? curso.nome + " \xB7 " : "") + (modulo ? modulo.nome : ""), []));
         out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div><button class="lt-mini" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-material-list">');
         var tem = false;
-        if (a.notaOrigem) {
-          tem = true;
-          out.push('<button class="materials-access-btn" data-act="abrir-nota" data-id="' + esc(a.notaOrigem) + '"><span class="materials-access-logo">\u{1F4DD}</span><span class="materials-access-title">Abrir nota</span><span class="materials-access-count">NOTA</span></button>');
+        function linhaMaterial(abrirAct, abrirId, icone, titulo, tipo, valor, extra) {
+          return '<div class="lt-material-row"><button class="materials-access-btn" data-act="' + abrirAct + '" data-id="' + esc(abrirId) + '"' + (extra || "") + '><span class="materials-access-logo">' + icone + '</span><span class="materials-access-title">' + esc(titulo) + '</span><span class="materials-access-count">' + esc(tipo) + '</span></button><button class="lt-mini danger" data-act="excluir-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Remover da interface">\u2715</button></div>';
         }
-        if (a.linkVideo) {
+        if (a.notaOrigem && data.materialVisivel(a, "nota", a.notaOrigem)) {
           tem = true;
-          out.push('<button class="materials-access-btn" data-act="abrir-video" data-id="' + esc(a.id) + '"><span class="materials-access-logo">\u25B6\uFE0F</span><span class="materials-access-title">Abrir v\xEDdeo</span><span class="materials-access-count">V\xCDDEO</span></button>');
+          out.push(linhaMaterial("abrir-nota", a.notaOrigem, "\u{1F4DD}", "Abrir nota", "NOTA", a.notaOrigem));
+        }
+        if (a.linkVideo && data.materialVisivel(a, "video", a.linkVideo)) {
+          tem = true;
+          out.push(linhaMaterial("abrir-video", a.id, "\u25B6\uFE0F", "Abrir v\xEDdeo", "V\xCDDEO", a.linkVideo));
         }
         (a.pdfs || []).forEach(function(pdf, i) {
+          if (!data.materialVisivel(a, "pdf", pdf)) return;
           tem = true;
-          out.push('<button class="materials-access-btn" data-act="abrir-pdf" data-id="' + esc(a.id) + '" data-indice="' + i + '"><span class="materials-access-logo pdf">\u{1F4D5}</span><span class="materials-access-title">Abrir PDF' + (a.pdfs.length > 1 ? " " + (i + 1) : "") + '</span><span class="materials-access-count">PDF</span></button>');
+          out.push(linhaMaterial(
+            "abrir-pdf",
+            a.id,
+            "\u{1F4D5}",
+            "Abrir PDF" + (a.pdfs.length > 1 ? " " + (i + 1) : ""),
+            "PDF",
+            pdf,
+            ' data-indice="' + i + '"'
+          ));
         });
         if (!tem) out.push('<div class="lt-empty-small">Esta aula ainda n\xE3o tem materiais. Sincronize as notas ou cadastre um link.</div>');
         out.push("</div></section>");
@@ -705,7 +744,13 @@ var require_ui = __commonJS({
           else if (act === "add-mod" && h.onAddModulo) h.onAddModulo(id);
           else if (act === "add-aula" && h.onAddAula) h.onAddAula(id);
           else if (act === "add-material" && h.onAddMaterial) h.onAddMaterial(id);
-          else if (act === "abrir-nota" && h.onNotaVault) h.onNotaVault(id);
+          else if (act === "excluir-material" && h.onExcluirMaterial) {
+            h.onExcluirMaterial(
+              id,
+              el.getAttribute("data-tipo"),
+              el.getAttribute("data-valor")
+            );
+          } else if (act === "abrir-nota" && h.onNotaVault) h.onNotaVault(id);
           else if (act === "abrir-video" && h.onVideo) {
             var d = h.getData && h.getData();
             var a = d && d.findAula(id);
@@ -1092,6 +1137,9 @@ var require_style = __commonJS({
         ".lt-tag{font-size:10px;color:var(--text3);border:1px solid var(--border);border-radius:6px;padding:1px 5px;white-space:nowrap}",
         ".lt-tag.ok{color:var(--green);border-color:var(--green)}",
         ".lt-material-list{display:flex;flex-direction:column;gap:8px}",
+        ".lt-material-row{display:flex;gap:6px;align-items:stretch}",
+        ".lt-material-row .materials-access-btn{flex:1 1 auto;min-width:0}",
+        ".lt-material-row .lt-mini.danger{flex:none;padding:6px 10px}",
         ".lt-wrap .materials-access-btn{display:flex;align-items:center;gap:8px;min-height:34px;padding:8px 12px;",
         "border:1px solid var(--border2);border-radius:8px;background:var(--bg3);color:var(--text2);",
         "font-size:12px;font-weight:800;cursor:pointer;width:100%;text-align:left;font-family:inherit}",
@@ -1893,11 +1941,17 @@ var TeslaView = class extends ItemView {
         view._abrirArquivo(path);
       },
       onPdf: (target) => {
-        if (/^https?:\/\//i.test(target || "")) {
-          window.open(target, "_blank", "noopener,noreferrer");
-        } else {
-          view._abrirArquivo(target);
+        p._abrirLinkMaterial(target);
+      },
+      onExcluirMaterial: (aulaId, tipo, valor) => {
+        const t = String(tipo || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const a = p.data.esconderMaterial(aulaId, t, valor);
+        if (!a) {
+          new Notice("Aula n\xE3o encontrada.");
+          return;
         }
+        refresh();
+        new Notice("Material removido da interface \u2014 a nota do cofre n\xE3o foi alterada.");
       },
       onTempo: (aulaId) => {
         if (view._timer) {
@@ -1972,6 +2026,23 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
       const lista = JSON.parse(texto);
       if (Array.isArray(lista)) this.data.state.config.cursosExcluidos = lista;
     } catch (e) {
+    }
+  }
+  /* Abre links do cofre, inclusive wikilinks com #search= do PDF++ . */
+  async _abrirLinkMaterial(target) {
+    const bruto = String(target || "").trim();
+    if (!bruto) return;
+    if (/^https?:\/\//i.test(bruto)) {
+      window.open(bruto, "_blank", "noopener,noreferrer");
+      return;
+    }
+    let link = bruto;
+    if (/^\[\[.*\]\]$/.test(link)) link = link.slice(2, -2);
+    const ativo = this.app.workspace.getActiveFile && this.app.workspace.getActiveFile();
+    try {
+      await this.app.workspace.openLinkText(link, ativo ? ativo.path : "", true);
+    } catch (e) {
+      this._abrirArquivo(link.split("#")[0]);
     }
   }
   _resolverBanner(valor) {
