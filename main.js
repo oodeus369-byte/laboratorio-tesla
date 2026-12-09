@@ -169,6 +169,9 @@ var require_core = __commonJS({
             tempoAssistido: 0,
             pdfs: [],
             materiaisOcultos: { nota: false, video: false, pdfs: [] },
+            tituloNota: "",
+            tituloVideo: "",
+            pdfTitulos: [],
             fonte: origem || "manual",
             notaOrigem: path || null
           };
@@ -277,7 +280,10 @@ var require_core = __commonJS({
           }
           vistasPorNota[path] = true;
           var link = normName(fm["Link da Aula"] || fm["link da aula"]);
-          if (link) aula.linkVideo = /^https?:\/\//i.test(link) ? link : "";
+          if (link) {
+            aula.linkVideo = /^https?:\/\//i.test(link) ? link : "";
+            if (!aula.tituloVideo) aula.tituloVideo = titulo;
+          }
           aula.vista = fm["Feito"] === true || fm["feito"] === true;
           aula.pdfs = asList(fm["pdfs"]);
           aula.notaOrigem = path;
@@ -452,6 +458,40 @@ var require_core = __commonJS({
         this.save();
         return a;
       };
+      LabData.prototype.tituloMaterial = function(a, tipo, valor, indice) {
+        if (!a) return "";
+        if (tipo === "nota") return a.tituloNota || "Abrir nota";
+        if (tipo === "video") return a.tituloVideo || a.nome || "Abrir v\xEDdeo";
+        if (tipo === "pdf") {
+          return a.pdfTitulos && a.pdfTitulos[indice] || "Abrir PDF" + (a.pdfs && a.pdfs.length > 1 ? " " + (Number(indice) + 1) : "");
+        }
+        return "";
+      };
+      LabData.prototype.atualizarMaterial = function(aulaId, tipo, valorAntigo, campos) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        campos = campos || {};
+        if (tipo === "nota") {
+          if (campos.notaOrigem) a.notaOrigem = String(campos.notaOrigem).trim();
+          if (campos.titulo != null) a.tituloNota = String(campos.titulo).trim();
+        } else if (tipo === "video") {
+          if (campos.linkVideo) a.linkVideo = String(campos.linkVideo).trim();
+          if (campos.titulo != null) a.tituloVideo = String(campos.titulo).trim();
+        } else if (tipo === "pdf") {
+          var i = a.pdfs ? a.pdfs.indexOf(valorAntigo) : -1;
+          if (i < 0) return null;
+          if (campos.pdf) a.pdfs[i] = String(campos.pdf).trim();
+          if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
+          while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
+          if (campos.titulo != null) a.pdfTitulos[i] = String(campos.titulo).trim();
+          var ocultos = this.materiaisOcultos(a);
+          var pos = ocultos.pdfs.indexOf(valorAntigo);
+          if (pos > -1 && campos.pdf) ocultos.pdfs[pos] = String(campos.pdf).trim();
+        } else return null;
+        a.dataUltima = this._today();
+        this.save();
+        return a;
+      };
       LabData.prototype.materialVisivel = function(a, tipo, valor) {
         var ocultos = this.materiaisOcultos(a);
         if (tipo === "nota") return !ocultos.nota;
@@ -492,13 +532,19 @@ var require_core = __commonJS({
         var a = this.findAula(aulaId);
         if (!a) return null;
         campos = campos || {};
-        if (campos.linkVideo) a.linkVideo = String(campos.linkVideo).trim();
+        if (campos.linkVideo) {
+          a.linkVideo = String(campos.linkVideo).trim();
+          a.tituloVideo = String(campos.tituloVideo || campos.titulo || a.nome || "").trim();
+        }
         if (campos.pdf) {
           if (!Array.isArray(a.pdfs)) a.pdfs = [];
+          if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
           a.pdfs.push(String(campos.pdf).trim());
+          a.pdfTitulos.push(String(campos.tituloPdf || campos.titulo || "").trim());
         }
         if (campos.notaOrigem) {
           a.notaOrigem = String(campos.notaOrigem).trim();
+          a.tituloNota = String(campos.tituloNota || campos.titulo || "").trim();
           a.fonte = "vault";
         }
         a.dataUltima = this._today();
@@ -695,15 +741,29 @@ var require_ui = __commonJS({
         out.push('<section class="lt-materiais table-card"><div class="card-header"><div class="card-title">\u{1F4DA} Materiais da aula</div><button class="lt-mini" data-act="add-material" data-id="' + esc(a.id) + '">\uFF0B Material / link</button></div><div class="lt-material-list">');
         var tem = false;
         function linhaMaterial(abrirAct, abrirId, icone, titulo, tipo, valor, extra) {
-          return '<div class="lt-material-row"><button class="materials-access-btn" data-act="' + abrirAct + '" data-id="' + esc(abrirId) + '"' + (extra || "") + '><span class="materials-access-logo">' + icone + '</span><span class="materials-access-title">' + esc(titulo) + '</span><span class="materials-access-count">' + esc(tipo) + '</span></button><button class="lt-mini danger" data-act="excluir-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Remover da interface">\u2715</button></div>';
+          return '<div class="lt-material-row"><button class="materials-access-btn" data-act="' + abrirAct + '" data-id="' + esc(abrirId) + '"' + (extra || "") + '><span class="materials-access-logo">' + icone + '</span><span class="materials-access-title">' + esc(titulo) + '</span><span class="materials-access-count">' + esc(tipo) + '</span></button><button class="lt-mini" data-act="editar-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Editar t\xEDtulo e link">\u270E</button><button class="lt-mini danger" data-act="excluir-material" data-id="' + esc(a.id) + '" data-tipo="' + tipo + '" data-valor="' + esc(valor) + '" title="Remover da interface">\u2715</button></div>';
         }
         if (a.notaOrigem && data.materialVisivel(a, "nota", a.notaOrigem)) {
           tem = true;
-          out.push(linhaMaterial("abrir-nota", a.notaOrigem, "\u{1F4DD}", "Abrir nota", "NOTA", a.notaOrigem));
+          out.push(linhaMaterial(
+            "abrir-nota",
+            a.notaOrigem,
+            "\u{1F4DD}",
+            data.tituloMaterial(a, "nota", a.notaOrigem),
+            "NOTA",
+            a.notaOrigem
+          ));
         }
         if (a.linkVideo && data.materialVisivel(a, "video", a.linkVideo)) {
           tem = true;
-          out.push(linhaMaterial("abrir-video", a.id, "\u25B6\uFE0F", "Abrir v\xEDdeo", "V\xCDDEO", a.linkVideo));
+          out.push(linhaMaterial(
+            "abrir-video",
+            a.id,
+            "\u25B6\uFE0F",
+            data.tituloMaterial(a, "video", a.linkVideo),
+            "V\xCDDEO",
+            a.linkVideo
+          ));
         }
         (a.pdfs || []).forEach(function(pdf, i) {
           if (!data.materialVisivel(a, "pdf", pdf)) return;
@@ -712,7 +772,7 @@ var require_ui = __commonJS({
             "abrir-pdf",
             a.id,
             "\u{1F4D5}",
-            "Abrir PDF" + (a.pdfs.length > 1 ? " " + (i + 1) : ""),
+            data.tituloMaterial(a, "pdf", pdf, i),
             "PDF",
             pdf,
             ' data-indice="' + i + '"'
@@ -744,7 +804,14 @@ var require_ui = __commonJS({
           else if (act === "add-mod" && h.onAddModulo) h.onAddModulo(id);
           else if (act === "add-aula" && h.onAddAula) h.onAddAula(id);
           else if (act === "add-material" && h.onAddMaterial) h.onAddMaterial(id);
-          else if (act === "excluir-material" && h.onExcluirMaterial) {
+          else if (act === "editar-material" && h.onEditarMaterial) {
+            h.onEditarMaterial(
+              id,
+              el.getAttribute("data-tipo"),
+              el.getAttribute("data-valor"),
+              el.getAttribute("data-indice")
+            );
+          } else if (act === "excluir-material" && h.onExcluirMaterial) {
             h.onExcluirMaterial(
               id,
               el.getAttribute("data-tipo"),
@@ -1877,8 +1944,11 @@ var TeslaView = class extends ItemView {
         desc: "Voc\xEA pode preencher os links agora ou depois em \u201C\uFF0B Material\u201D.",
         fields: [
           { key: "nome", label: "Nome da aula" },
+          { key: "tituloVideo", label: "T\xEDtulo da videoaula (opcional)" },
           { key: "linkVideo", label: "Link da aula / v\xEDdeo (opcional)" },
+          { key: "tituloPdf", label: "T\xEDtulo do PDF (opcional)" },
           { key: "pdf", label: "Link do PDF (opcional)" },
+          { key: "tituloNota", label: "T\xEDtulo da nota (opcional)" },
           { key: "notaOrigem", label: "Nota do cofre (opcional)", placeholder: "caminho/Nota.md" }
         ],
         onSubmit: async (v) => {
@@ -1887,7 +1957,16 @@ var TeslaView = class extends ItemView {
             return;
           }
           const a = p.data.addAula(moduloId, v.nome, v.linkVideo);
-          if (a && (v.pdf || v.notaOrigem)) p.data.addMaterial(a.id, { pdf: v.pdf, notaOrigem: v.notaOrigem });
+          if (a) {
+            p.data.addMaterial(a.id, {
+              linkVideo: v.linkVideo,
+              tituloVideo: v.tituloVideo || v.nome,
+              tituloPdf: v.tituloPdf,
+              pdf: v.pdf,
+              tituloNota: v.tituloNota,
+              notaOrigem: v.notaOrigem
+            });
+          }
           if (a) {
             try {
               const caminho = await p._criarNotaAula(a.id);
@@ -1899,29 +1978,39 @@ var TeslaView = class extends ItemView {
           refresh();
         }
       }),
-      onAddMaterial: (aulaId) => form({
-        title: "Adicionar material",
-        desc: "Links da aula, do v\xEDdeo, do PDF ou da nota do cofre.",
-        fields: [
-          { key: "linkVideo", label: "Link da aula / v\xEDdeo" },
-          { key: "pdf", label: "Link do PDF" },
-          { key: "notaOrigem", label: "Nota do cofre", placeholder: "caminho/Nota.md" }
-        ],
-        onSubmit: async (v) => {
-          const a = p.data.addMaterial(aulaId, v);
-          if (!a) {
-            new Notice("Aula n\xE3o encontrada.");
-            return;
+      onAddMaterial: (aulaId) => {
+        const aula = p.data.findAula(aulaId);
+        return form({
+          title: "Adicionar material",
+          desc: "T\xEDtulo e link da videoaula, do PDF ou da nota do cofre.",
+          fields: [
+            {
+              key: "tituloVideo",
+              label: "T\xEDtulo da videoaula",
+              value: aula && aula.tituloVideo || aula && aula.nome || ""
+            },
+            { key: "linkVideo", label: "Link da aula / v\xEDdeo" },
+            { key: "tituloPdf", label: "T\xEDtulo do PDF", value: "" },
+            { key: "pdf", label: "Link do PDF" },
+            { key: "tituloNota", label: "T\xEDtulo da nota", value: "" },
+            { key: "notaOrigem", label: "Nota do cofre", placeholder: "caminho/Nota.md" }
+          ],
+          onSubmit: async (v) => {
+            const a = p.data.addMaterial(aulaId, v);
+            if (!a) {
+              new Notice("Aula n\xE3o encontrada.");
+              return;
+            }
+            try {
+              const atualizada = await p._atualizarNotaAula(aulaId);
+              new Notice(atualizada ? "Material salvo no plugin e na nota." : "Material salvo no plugin.");
+            } catch (e) {
+              new Notice("Material salvo no plugin; a nota n\xE3o p\xF4de ser atualizada.");
+            }
+            refresh();
           }
-          try {
-            const atualizada = await p._atualizarNotaAula(aulaId);
-            new Notice(atualizada ? "Material salvo no plugin e na nota." : "Material salvo no plugin.");
-          } catch (e) {
-            new Notice("Material salvo no plugin; a nota n\xE3o p\xF4de ser atualizada.");
-          }
-          refresh();
-        }
-      }),
+        });
+      },
       onVista: async (id, vista) => {
         p.data.setVista(id, vista);
         try {
@@ -1942,6 +2031,43 @@ var TeslaView = class extends ItemView {
       },
       onPdf: (target) => {
         p._abrirLinkMaterial(target);
+      },
+      onEditarMaterial: (aulaId, tipoBruto, valorAntigo, indice) => {
+        const a = p.data.findAula(aulaId);
+        if (!a) return;
+        const t = String(tipoBruto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const tituloAtual = p.data.tituloMaterial(a, t, valorAntigo, Number(indice));
+        const campos = t === "pdf" ? [
+          { key: "titulo", label: "T\xEDtulo do PDF", value: tituloAtual },
+          { key: "pdf", label: "Link/arquivo do PDF", value: valorAntigo }
+        ] : t === "video" ? [
+          { key: "titulo", label: "T\xEDtulo da videoaula", value: tituloAtual },
+          { key: "linkVideo", label: "Link do v\xEDdeo", value: valorAntigo }
+        ] : [
+          { key: "titulo", label: "T\xEDtulo da nota", value: tituloAtual },
+          { key: "notaOrigem", label: "Nota do cofre", value: valorAntigo }
+        ];
+        form({
+          title: "Editar material",
+          desc: "Altere o t\xEDtulo e/ou o link; a nota do cofre \xE9 atualizada junto.",
+          fields: campos,
+          onSubmit: async (v) => {
+            const novos = { titulo: v.titulo };
+            if (t === "pdf") novos.pdf = v.pdf;
+            else if (t === "video") novos.linkVideo = v.linkVideo;
+            else novos.notaOrigem = v.notaOrigem;
+            if (!p.data.atualizarMaterial(aulaId, t, valorAntigo, novos)) {
+              new Notice("N\xE3o foi poss\xEDvel editar o material.");
+              return;
+            }
+            try {
+              await p._atualizarNotaAula(aulaId);
+            } catch (e) {
+            }
+            refresh();
+            new Notice("Material atualizado.");
+          }
+        });
       },
       onExcluirMaterial: (aulaId, tipo, valor) => {
         const t = String(tipo || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
