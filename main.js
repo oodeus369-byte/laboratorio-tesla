@@ -1509,6 +1509,12 @@ var require_note_writer = __commonJS({
   "src/note-writer.js"(exports2, module2) {
     (function(global) {
       "use strict";
+      function wikiPdf(v) {
+        const s = String(v == null ? "" : v).trim();
+        if (!s) return "";
+        if (/^https?:\/\//i.test(s) || /^\[\[.*\]\]$/.test(s)) return s;
+        return "[[" + s + "]]";
+      }
       var TEMPLATE_PADRAO = require_templates().TEMPLATE_AULA;
       function escReg(s) {
         return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1581,7 +1587,7 @@ var require_note_writer = __commonJS({
           "Cursos": dados.nomeCurso || "Curso sem nome",
           "M\xF3dulo": dados.nomeModulo || "M\xF3dulo sem nome",
           "Categoria de Estudos": dados.categoria || "",
-          "pdfs": dados.pdfs || []
+          "pdfs": (dados.pdfs || []).map(wikiPdf)
         };
         if (dados.banner) patches.banner = dados.banner;
         var texto = atualizarFrontmatter(base, patches);
@@ -1607,6 +1613,7 @@ var require_note_writer = __commonJS({
       }
       var api = {
         TEMPLATE_PADRAO,
+        wikiPdf,
         yamlValor,
         setKey,
         atualizarFrontmatter,
@@ -2890,7 +2897,7 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
     if (!arquivo) return false;
     let texto = await this.app.vault.read(arquivo);
     const patches = { "Feito": !!a.vista, "Link da Aula": a.linkVideo || "" };
-    if (a.pdfs && a.pdfs.length) patches.pdfs = a.pdfs;
+    if (a.pdfs && a.pdfs.length) patches.pdfs = a.pdfs.map(Note.wikiPdf);
     texto = Note.atualizarFrontmatter(texto, patches);
     await this.app.vault.modify(arquivo, texto);
     return true;
