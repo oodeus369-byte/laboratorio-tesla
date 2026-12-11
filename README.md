@@ -18,7 +18,7 @@ Botão **🎨 Tema** no painel: 12 temas, com preferência por escuros. Escuros:
 
 **Flashcards:** cada aula tem uma seção com frente, verso, tipo, tags, nível e próxima revisão. Use ✓ Acertei / ✗ Errei para evoluir o card, ✎ para editar e ✕ para excluí-lo. O formulário tem editores ricos como no Track: B, I, U, S, listas, **Normal** (seletor de estilo Normal/Título/Citação/Código), √π (paleta matemática), TX, LINK e IMAGEM. TIPO inclui Flip. O botão IMAGEM abre um menu com **Interna** (imagens do cofre) e **Externa** (URL ou arquivo do dispositivo); você também pode colar uma imagem com Ctrl+V em FRENTE ou VERSO. Arquivos locais são salvos em `Mídias/Imagens`. A capa usa o mesmo menu num único botão “Escolher imagem”.
 
-Materiais da aula: um único campo **Título** serve para vídeo, PDF ou nota (o nome da aula vem preenchido por padrão) e aparece no botão; o botão ✎ edita título e link. O botão **✎** edita título e link depois de adicionado; o **✕** apenas **esconde o atalho** na interface — não apaga nada da nota do cofre. Para trazer de volta, adicione o mesmo material novamente (ou use ✎ para editá-lo): o botão reaparece sem duplicar a entrada.
+Materiais da aula: um único campo **Título** serve para vídeo, PDF ou nota (o nome da aula vem preenchido por padrão) e aparece no botão; o botão ✎ edita título e link. O botão **✎** edita título e link. O **✕** do PDF/vídeo remove o link da nota (`pdfs:` / `Link da Aula:`) e do plugin — o arquivo do cofre continua lá; o **✕** da nota só esconde o atalho na interface. Para trazer um PDF de volta, adicione o mesmo link novamente sem duplicar.
 
 Links de PDF no formato `[[arquivo.pdf#search=texto|alias]]` abrem com o sublink, usando o PDF++ do Obsidian.
 
