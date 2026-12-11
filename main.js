@@ -498,6 +498,26 @@ var require_core = __commonJS({
         this.save();
         return a;
       };
+      LabData.prototype.removerMaterial = function(aulaId, tipo, valor) {
+        var a = this.findAula(aulaId);
+        if (!a) return null;
+        var ocultos = this.materiaisOcultos(a);
+        if (tipo === "pdf") {
+          var i = a.pdfs ? a.pdfs.indexOf(valor) : -1;
+          if (i < 0) return null;
+          a.pdfs.splice(i, 1);
+          if (Array.isArray(a.pdfTitulos)) a.pdfTitulos.splice(i, 1);
+          ocultos.pdfs = ocultos.pdfs.filter(function(x) {
+            return x !== valor;
+          });
+        } else if (tipo === "video") {
+          a.linkVideo = "";
+          a.tituloVideo = "";
+          ocultos.video = false;
+        } else return null;
+        this.save();
+        return a;
+      };
       LabData.prototype.materialVisivel = function(a, tipo, valor) {
         var ocultos = this.materiaisOcultos(a);
         if (tipo === "nota") return !ocultos.nota;
@@ -2581,15 +2601,26 @@ var TeslaView = class extends ItemView {
           }
         });
       },
-      onExcluirMaterial: (aulaId, tipo, valor) => {
+      onExcluirMaterial: async (aulaId, tipo, valor) => {
         const t = String(tipo || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        const a = p.data.esconderMaterial(aulaId, t, valor);
+        let a;
+        if (t === "pdf" || t === "video") {
+          a = p.data.removerMaterial(aulaId, t, valor);
+          if (a) {
+            try {
+              await p._atualizarNotaAula(aulaId);
+            } catch (e) {
+            }
+          }
+        } else {
+          a = p.data.esconderMaterial(aulaId, t, valor);
+        }
         if (!a) {
-          new Notice("Aula n\xE3o encontrada.");
+          new Notice("Material n\xE3o encontrado.");
           return;
         }
         refresh();
-        new Notice("Material removido da interface \u2014 a nota do cofre n\xE3o foi alterada.");
+        new Notice(t === "nota" ? "Atalho da nota removido da interface." : "Link removido do plugin e da nota \u2014 o arquivo do cofre continua l\xE1.");
       },
       onTempo: (aulaId) => {
         if (view._timer) {
