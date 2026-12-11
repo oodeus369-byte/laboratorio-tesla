@@ -471,22 +471,26 @@ var require_core = __commonJS({
         var a = this.findAula(aulaId);
         if (!a) return null;
         campos = campos || {};
+        var ocultos = this.materiaisOcultos(a);
         if (tipo === "nota") {
           if (campos.notaOrigem) a.notaOrigem = String(campos.notaOrigem).trim();
           if (campos.titulo != null) a.tituloNota = String(campos.titulo).trim();
+          ocultos.nota = false;
         } else if (tipo === "video") {
           if (campos.linkVideo) a.linkVideo = String(campos.linkVideo).trim();
           if (campos.titulo != null) a.tituloVideo = String(campos.titulo).trim();
+          ocultos.video = false;
         } else if (tipo === "pdf") {
           var i = a.pdfs ? a.pdfs.indexOf(valorAntigo) : -1;
           if (i < 0) return null;
-          if (campos.pdf) a.pdfs[i] = String(campos.pdf).trim();
+          var novo = campos.pdf ? String(campos.pdf).trim() : valorAntigo;
+          a.pdfs[i] = novo;
           if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
           while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
           if (campos.titulo != null) a.pdfTitulos[i] = String(campos.titulo).trim();
-          var ocultos = this.materiaisOcultos(a);
-          var pos = ocultos.pdfs.indexOf(valorAntigo);
-          if (pos > -1 && campos.pdf) ocultos.pdfs[pos] = String(campos.pdf).trim();
+          ocultos.pdfs = ocultos.pdfs.filter(function(x) {
+            return x !== valorAntigo && x !== novo;
+          });
         } else return null;
         a.dataUltima = this._today();
         this.save();
@@ -532,21 +536,36 @@ var require_core = __commonJS({
         var a = this.findAula(aulaId);
         if (!a) return null;
         campos = campos || {};
+        var ocultos = this.materiaisOcultos(a);
         if (campos.linkVideo) {
           a.linkVideo = String(campos.linkVideo).trim();
           a.tituloVideo = String(campos.tituloVideo || campos.titulo || a.nome || "").trim();
+          ocultos.video = false;
         }
         if (campos.pdf) {
           if (!Array.isArray(a.pdfs)) a.pdfs = [];
           if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
           while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
-          a.pdfs.push(String(campos.pdf).trim());
-          a.pdfTitulos.push(String(campos.tituloPdf || campos.titulo || "").trim());
+          var valorPdf = String(campos.pdf).trim();
+          var indicePdf = a.pdfs.indexOf(valorPdf);
+          if (indicePdf > -1 && ocultos.pdfs.indexOf(valorPdf) > -1) {
+            if (campos.tituloPdf || campos.titulo) {
+              while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
+              a.pdfTitulos[indicePdf] = String(campos.tituloPdf || campos.titulo).trim();
+            }
+          } else {
+            a.pdfs.push(valorPdf);
+            a.pdfTitulos.push(String(campos.tituloPdf || campos.titulo || "").trim());
+          }
+          ocultos.pdfs = ocultos.pdfs.filter(function(x) {
+            return x !== valorPdf;
+          });
         }
         if (campos.notaOrigem) {
           a.notaOrigem = String(campos.notaOrigem).trim();
           a.tituloNota = String(campos.tituloNota || campos.titulo || "").trim();
           a.fonte = "vault";
+          ocultos.nota = false;
         }
         a.dataUltima = this._today();
         this.save();
@@ -2497,7 +2516,11 @@ var TeslaView = class extends ItemView {
         refresh();
       },
       onVideo: (url) => {
-        window.open(url, "_blank", "noopener,noreferrer");
+        if (/^https?:\/\//i.test(String(url || ""))) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          p._abrirLinkMaterial(url);
+        }
       },
       onNotaVault: (path) => {
         view._abrirArquivo(path);
