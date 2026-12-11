@@ -286,6 +286,7 @@ var require_core = __commonJS({
           }
           aula.vista = fm["Feito"] === true || fm["feito"] === true;
           aula.pdfs = asList(fm["pdfs"]);
+          self.dedupePdfs(aula);
           aula.notaOrigem = path;
           aula.fonte = "vault";
           aula.sincronizadoEm = self._today();
@@ -491,6 +492,7 @@ var require_core = __commonJS({
           ocultos.pdfs = ocultos.pdfs.filter(function(x) {
             return x !== valorAntigo && x !== novo;
           });
+          this.dedupePdfs(a);
         } else return null;
         a.dataUltima = this._today();
         this.save();
@@ -532,6 +534,26 @@ var require_core = __commonJS({
         this.save();
         return c;
       };
+      LabData.prototype.dedupePdfs = function(a) {
+        if (!a) return;
+        if (!Array.isArray(a.pdfs)) a.pdfs = [];
+        if (!Array.isArray(a.pdfTitulos)) a.pdfTitulos = [];
+        const vistos = {};
+        const p = [], t = [];
+        for (let i = 0; i < a.pdfs.length; i++) {
+          const valor = a.pdfs[i];
+          if (valor && vistos[valor]) continue;
+          if (valor) vistos[valor] = true;
+          p.push(valor);
+          t.push(a.pdfTitulos[i] || "");
+        }
+        a.pdfs = p;
+        a.pdfTitulos = t;
+        const ocultos = this.materiaisOcultos(a);
+        ocultos.pdfs = ocultos.pdfs.filter(function(x) {
+          return vistos[x];
+        });
+      };
       LabData.prototype.addMaterial = function(aulaId, campos) {
         var a = this.findAula(aulaId);
         if (!a) return null;
@@ -548,7 +570,7 @@ var require_core = __commonJS({
           while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
           var valorPdf = String(campos.pdf).trim();
           var indicePdf = a.pdfs.indexOf(valorPdf);
-          if (indicePdf > -1 && ocultos.pdfs.indexOf(valorPdf) > -1) {
+          if (indicePdf > -1) {
             if (campos.tituloPdf || campos.titulo) {
               while (a.pdfTitulos.length < a.pdfs.length) a.pdfTitulos.push("");
               a.pdfTitulos[indicePdf] = String(campos.tituloPdf || campos.titulo).trim();
