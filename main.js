@@ -2896,8 +2896,11 @@ module.exports = class LaboratorioTeslaPlugin extends Plugin {
     const arquivo = this.app.vault.getAbstractFileByPath(a.notaOrigem);
     if (!arquivo) return false;
     let texto = await this.app.vault.read(arquivo);
-    const patches = { "Feito": !!a.vista, "Link da Aula": a.linkVideo || "" };
-    if (a.pdfs && a.pdfs.length) patches.pdfs = a.pdfs.map(Note.wikiPdf);
+    const patches = {
+      "Feito": !!a.vista,
+      "Link da Aula": a.linkVideo || "",
+      "pdfs": (a.pdfs || []).map(Note.wikiPdf)
+    };
     texto = Note.atualizarFrontmatter(texto, patches);
     await this.app.vault.modify(arquivo, texto);
     return true;
